@@ -1,0 +1,11 @@
+{
+  "$comment": "The codegen scripts of this package. Not part of the build. Node runs them as they are.",
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "types": ["node"]
+  },
+  "include": ["*.ts"]
+}

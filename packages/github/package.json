@@ -24,6 +24,14 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./base": {
+      "types": "./dist/base.d.ts",
+      "default": "./dist/base.js"
+    },
+    "./actions/*": {
+      "types": "./dist/.generated/*/entry.d.ts",
+      "default": "./dist/actions/*.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -35,7 +43,10 @@
   "sideEffects": false,
   "scripts": {
     "build": "tsup",
-    "test": "vitest run"
+    "test": "vitest run",
+    "codegen": "node codegen/run.ts",
+    "codegen:check": "node codegen/run.ts --check",
+    "typecheck": "tsc -p codegen"
   },
   "publishConfig": {
     "access": "public"
@@ -44,7 +55,12 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
+    "@biscuit-ts/core": "workspace:^",
     "@sindresorhus/is": "^8.1.0",
-    "@biscuit-ts/core": "workspace:^"
+    "graphql": "^16.11.0"
+  },
+  "devDependencies": {
+    "@biscuit-ts/codegen": "workspace:^",
+    "@biscuit-ts/test-support": "workspace:^"
   }
 }
