@@ -89,7 +89,7 @@ export const issues: readonly OperationManifest[] = [
     connector: "github",
     title: "Create an issue",
     description: "Opens a new issue in a repository. `title` is required. `body` is Markdown. `labels` and `assignees` need push access and are dropped without it. People who watch the repository get a notification.",
-    risk: "public",
+    risk: "write",
     operation: "POST /repos/{owner}/{repo}/issues",
     generated: false,
     method: "POST",

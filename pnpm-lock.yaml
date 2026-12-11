@@ -460,9 +460,18 @@ importers:
       '@biscuit-ts/codegen':
         specifier: workspace:^
         version: link:../codegen
+      '@biscuit-ts/mcp':
+        specifier: workspace:^
+        version: link:../mcp
       '@biscuit-ts/test-support':
         specifier: workspace:^
         version: link:../test-support
+      '@biscuit-ts/tools':
+        specifier: workspace:^
+        version: link:../tools
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(@cfworker/json-schema@4.1.8)(supports-color@7.2.0)(zod@4.6.7)
 
   packages/ical:
     devDependencies:

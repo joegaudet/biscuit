@@ -34,7 +34,7 @@ import untrusted from '../../samples/concepts/untrusted.ts?raw'
       </thead>
       <tbody>
         <tr><td><code>read</code></td><td>It changes nothing.</td><td><code>github.issues.get</code></td></tr>
-        <tr><td><code>write</code></td><td>It changes data. Other people get no notice.</td><td><code>slack.conversations.mark</code></td></tr>
+        <tr><td><code>write</code></td><td>It changes data. It is not a post or a message.</td><td><code>github.issues.create</code></td></tr>
         <tr><td><code>public</code></td><td>Other people see the change.</td><td><code>slack.chat.postMessage</code></td></tr>
         <tr><td><code>destructive</code></td><td>It deletes or archives.</td><td><code>slack.chat.delete</code></td></tr>
       </tbody>

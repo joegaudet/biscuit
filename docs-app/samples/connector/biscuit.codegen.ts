@@ -9,7 +9,7 @@ export default defineConfig({
   out: 'src/generated',
   openapi: {
     // The default never gives `public`: say which writes other people see.
-    risk: op => (op.operationId === 'issues/create' ? 'public' : undefined),
+    risk: op => (op.operationId === 'issues/create-comment' ? 'public' : undefined),
     // Leave a credential or a version header out of each input.
     omitParams: ['token'],
   },

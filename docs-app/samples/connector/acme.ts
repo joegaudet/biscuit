@@ -65,7 +65,7 @@ const createIssue = restAction({
   connector: 'acme',
   title: 'Create an issue',
   description: 'Creates an issue in Acme. Each member of the workspace sees it.',
-  risk: 'public',
+  risk: 'write', // a new issue is a `write`; a comment or a message is `public`
   method: 'POST',
   path: '/issues',
   operation: 'POST /issues', // the id of the parity check
