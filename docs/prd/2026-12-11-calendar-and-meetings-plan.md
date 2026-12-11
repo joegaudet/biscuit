@@ -9,27 +9,40 @@ plan is agreed.
 ## Summary
 
 - **Track A (Biscuit).** Add an `event` shared type, a small iCalendar package, and calendar
-  connectors: Google Calendar, Microsoft Graph, then CalDAV and CardDAV. Then build a booking app
+  connectors: CalDAV with CardDAV, then Microsoft Graph. Then build a booking app
   on top of them.
 - **Track B (Inlay).** Add a `meeting` kind to Inlay: a call with audio, video and screen share,
-  next to the co-edited documents that Inlay has today. Google Meet is the model for the feature
+  next to the co-edited documents that Inlay has today. Google Meet is the reference for the feature
   set.
-- **Google Meet comes first as the provider.** The booking app puts a Google Meet link on each
-  event until Inlay meetings work. Then an Inlay meeting is a second provider. The two tracks do
-  not block each other.
+- **No Google.** No part of the meeting platform or the booking app uses a Google service.
+  Google Meet is only a reference for the feature list. The booking app works with CalDAV and
+  Microsoft Graph, and puts an Inlay meeting on each event.
+- **Corporate livery.** The company that hosts it sets the name, the logo, the colours, the
+  domain and the email texts. No Workbench or Inlay brand shows to a guest unless the host wants
+  it.
+- **Hosted anywhere.** The same containers run on your own servers or on rented servers.
 
 ## Decisions
 
 - DEC-1 Calendars, contacts and Microsoft Graph are Biscuit connectors. (Agreed 2026-12-11.)
 - DEC-2 WebRTC meetings go in Inlay, the co-edited document library. (Decided by Joe, 2026-12-11.)
-- DEC-3 Google Meet is the prototype. This plan reads that two ways and uses both: Meet is the
-  first meeting provider of the booking app, and Meet is the model for the features of an Inlay
-  meeting. Inlay does not copy the look or the name of Meet. (Assumption: confirm, see OQ-1.)
+- DEC-3 Google Meet is a reference for the feature list only. Inlay does not copy its look or
+  its name, and nothing calls a Google service. (Decided by Joe, 2026-12-11.)
 - DEC-4 Inlay does not write a media server. Up to 4 people connect peer to peer. A larger
   meeting uses a self-hosted open-source media server (recommended: LiveKit; see OQ-3).
 - DEC-5 No connector for Exchange Web Services. Microsoft Graph covers Exchange Online.
   (Assumption: no on-premises Exchange. See OQ-5.)
 - DEC-6 No converters for Word or Excel files.
+- DEC-7 No Google in the meeting platform or the booking app: no Meet links, no Google STUN
+  servers, no Google fonts, analytics or sign-in. One limit to know: in Chrome, the WebRTC code
+  of the browser is Google's. That is the browser, not a service, and no data goes to Google.
+- DEC-8 The first calendar connectors are CalDAV with CardDAV, and Microsoft Graph. A Google
+  Calendar connector is optional and later: it lets a guest or an owner who uses Google connect
+  a calendar. The booking app must work with it turned off. (Assumption: see OQ-1.)
+- DEC-9 Livery is configuration, not a fork: one theme file and one set of texts.
+- DEC-10 One deployment unit: containers for the app server, Dovetail, the media server with
+  TURN, and Postgres. It runs with one command on one server. The same images run on a rented
+  host.
 
 ## Facts checked in the repos (2026-12-11)
 
@@ -57,19 +70,19 @@ item starts with that check.
 - **`@biscuit-ts/ical`.** iCalendar and vCard: parse, write, expand a recurrence rule in a time
   zone. No dependency on the runtime, so the booking app and Inlay can use it.
 - **Connectors.** Each maps its calendars and events to `event`, and its contacts to `person`.
-  - Google Calendar: generated. It needs a codegen reader for the Google discovery format. The
-    same reader later gives Gmail and Drive.
-  - Microsoft Graph: generated from its OpenAPI document. Scope the first version to calendar,
-    mail and contacts.
   - CalDAV and CardDAV: one hand-written protocol connector. It polls with the sync token of
     the protocol. The server URL is a per-connection setting, so the host app must allow it with
     `canSetConnectionSettings`.
+  - Microsoft Graph: generated from its OpenAPI document. Scope the first version to calendar,
+    mail and contacts.
+  - Google Calendar: optional and later (DEC-8). It needs a codegen reader for the Google
+    discovery format.
 - **Tools.** `biscuit_free_busy` (people, a time range → busy blocks, across connectors) and
   `biscuit_find_time` (people, a length, a range → open slots). Creating an event is a `public`
   action: other people see it.
 - **Meeting providers.** A small interface: `createMeeting(event) → { url, provider }`. First:
-  Google Meet, through the conference option of a Google Calendar event. Then Teams through
-  Graph, then Inlay.
+  an Inlay meeting. Teams through Graph is optional. Until Track B works, a booking has a
+  location text and no link.
 - **Booking app.** A new repo and a new family app. It is a host app of Biscuit:
   - An owner connects calendars and makes booking pages (length, hours, buffers, notice).
   - A public page shows open slots. A visitor picks one and gives a name and an email.
@@ -95,16 +108,16 @@ item starts with that check.
 - WI-A1 `event` shared type in core, store projection, Ember and Marquetry cards, Millwork
   schema. Record the change in the Biscuit plan.
 - WI-A2 `@biscuit-ts/ical`.
-- WI-A3 Codegen reader for the Google discovery format.
-- WI-A4 Google Calendar connector, with the Meet link option. Verify against a live test
+- WI-A3 CalDAV and CardDAV connector. Test against two real open-source servers in containers.
+- WI-A4 Microsoft Graph connector (calendar, mail, contacts). Verify against a live test
   account before any release (see Risks).
 - WI-A5 `biscuit_free_busy` and `biscuit_find_time`.
-- WI-A6 Microsoft Graph connector (calendar, mail, contacts).
-- WI-A7 CalDAV and CardDAV connector. Test against two real open-source servers in containers.
-- WI-A8 Booking app: scaffold, owner pages, public page, policy, emails, guide and site.
-- WI-A9 Meeting provider interface, with Google Meet first.
+- WI-A6 Booking app: scaffold, owner pages, public page, policy, emails, guide and site.
+- WI-A7 Livery for the booking app: the theme file, the texts, the email templates, the domain.
+- WI-A8 Meeting provider interface. The Inlay provider comes in WI-B9.
+- WI-A9 Optional, later: the Google discovery reader and a Google Calendar connector.
 
-Order: A1 and A2, then A3 → A4 → A5 → A9 → A8. A6 and A7 run beside A8.
+Order: A1 and A2, then A3 → A5 → A8 → A6 → A7. A4 runs beside A6.
 
 ## Track B: meetings in Inlay
 
@@ -126,11 +139,15 @@ Order: A1 and A2, then A3 → A4 → A5 → A9 → A8. A6 and A7 run beside A8.
 - **What makes it an Inlay meeting.** A board, a whiteboard, slides, a poll or a sheet opens
   beside the call for each person, co-edited. "Present" is follow mode: each person follows the
   view of the presenter.
-- **Hosting in small batches.** One small server runs the media server and TURN for a few
-  meetings at a time. The guide gives one recipe that someone ran. The Dovetail server stays
-  where it is.
+- **Livery.** Each component reads design tokens (colours, type, radius, logo) and a text
+  catalog. The host sets them in one theme file. The join page, the emails and the browser tab
+  show the brand of the host. The default theme is plain, with no Workbench brand.
+- **Hosting.** One compose file starts the app server, Dovetail, the media server with TURN,
+  and Postgres. The guide has two recipes that someone ran: your own server, and a rented host.
+  All the traffic, the recordings and the data stay on the servers of the host. No third-party
+  script or font loads in a meeting.
 
-### Features, with Google Meet as the model
+### Features (Google Meet is the reference for the list)
 
 | Feature | First version | Later |
 | --- | --- | --- |
@@ -170,16 +187,20 @@ Order: A1 and A2, then A3 → A4 → A5 → A9 → A8. A6 and A7 run beside A8.
 - WI-B5 Knock and admit, host controls, and the auth hook that enforces them on the server.
 - WI-B6 Documents in a meeting, and present with follow mode.
 - WI-B7 Media server transport and the token endpoint.
-- WI-B8 Hosting recipe (media server and TURN on one small server), run one time for real.
+- WI-B8 The deployment unit (DEC-10) and two hosting recipes: your own server, and a rented
+  host. Run each one time for real, with a call between two networks.
 - WI-B9 Biscuit connector for Inlay meetings, and Inlay as a meeting provider of the booking app.
-- WI-B10 Guide pages, demo and site updates, in the Inlay repo.
+- WI-B10 Livery: tokens, the text catalog, the theme file, and a test that a themed build shows
+  no default brand.
+- WI-B11 A test that a meeting page makes no request to a host outside the deployment.
+- WI-B12 Guide pages, demo and site updates, in the Inlay repo.
 
-Order: B1, then B2 → B3 → B4 → B5 → B6. B7 and B8 follow. B9 needs A9.
+Order: B1, then B2 → B3 → B4 → B5 → B6. B7 and B8 follow. B9 needs A8.
 
 ## Where the tracks meet
 
-- The booking app creates a meeting through the provider interface (WI-A9). Google Meet works
-  on day one. Inlay becomes a provider in WI-B9.
+- The booking app creates a meeting through the provider interface (WI-A8). Inlay becomes the
+  provider in WI-B9. Before that, a booking has no meeting link.
 - An Inlay meeting is an `event` in the mirror, through its Biscuit connector. An agent can then
   find the meeting, its chat and its documents.
 
@@ -187,8 +208,6 @@ Order: B1, then B2 → B3 → B4 → B5 → B6. B7 and B8 follow. B9 needs A9.
 
 - **Live verification.** Biscuit has not run against any live service. Calendar writes send
   invitations to real people. Use test accounts, and verify WI-A4 live before a release.
-- **Google app verification.** Calendar scopes can need a review by Google for a public app.
-  Check the current rule before WI-A8.
 - **Recurrence and time zones.** This is where calendar software breaks. WI-A2 gets the most
   tests.
 - **Networks.** WebRTC fails in ways that tests on one machine do not show. WI-B8 must include
@@ -196,13 +215,13 @@ Order: B1, then B2 → B3 → B4 → B5 → B6. B7 and B8 follow. B9 needs A9.
 - **Cost of TURN and the media server.** Relayed video uses much bandwidth. Record the numbers
   in WI-B8.
 - **Public booking page.** It is an unauthenticated write path. Rate limits, slot checks and a
-  narrow policy are part of WI-A8, not a later step.
+  narrow policy are part of WI-A6, not a later step.
 - **Scope.** Track B is the largest piece of work in this plan by far.
 
 ## Open questions
 
-- OQ-1 "Use Google Meet as a prototype": is the reading in DEC-3 right (first provider, and
-  the model for features)?
+- OQ-1 Does "no Google" also rule out an optional Google Calendar connector for people whose
+  calendar is at Google? This plan keeps it optional and later (DEC-8).
 - OQ-2 The name and the repo of the booking app.
 - OQ-3 The media server: LiveKit (one binary, has its own TURN) or mediasoup (a Node library)?
   WI-B1 gives the facts. Recommendation: LiveKit.
@@ -211,9 +230,14 @@ Order: B1, then B2 → B3 → B4 → B5 → B6. B7 and B8 follow. B9 needs A9.
 - OQ-5 Is on-premises Exchange needed? If yes, it is a separate connector.
 - OQ-6 Does the booking app take payments or team round-robin in its first version? This plan
   assumes no.
-- OQ-7 Which goes first if only one track can run: A (recommended: it is smaller, and booking
-  works with Meet links) or B?
+- OQ-7 Which goes first if only one track can run? With no Meet links, booking has no meeting
+  link until Track B works. Recommendation: start B1 to B3 and A1 to A3 together.
+- OQ-8 Who is the customer of the livery: one company for itself, or a host that serves many
+  companies, each with its own brand? This plan assumes one brand for each deployment.
+- OQ-9 "Remote infra": a rented server that you control (assumed), or a hosted service that
+  someone else runs for you?
 
 ## Changelog
 
 - 2026-12-11 · Drafted after the discussion of CalDAV, Exchange, booking and meetings.
+- 2026-12-11 · No Google (DEC-7, DEC-8), corporate livery (DEC-9), one deployment unit (DEC-10).
