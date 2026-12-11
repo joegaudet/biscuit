@@ -152,8 +152,8 @@ Notes:
   them merged over its own settings when it checks the account. Another JSON type is a 400. So
   is an object of more than 2000 characters. For OAuth the settings travel in the signed state,
   which the browser can read: do not send a secret.
-  **A request with `settings` gets 403 unless `canSetConnectionSettings(caller, connectorId,
-settings)` returns `true`.** A base URL tells the server where to send requests. Check each
+  A request with `settings` gets 403 unless the `canSetConnectionSettings` hook returns `true`.
+  The hook gets `(caller, connectorId, settings)`. A base URL tells the server where to send requests. Check each
   value in the hook, for example against a list of hosts.
 - `GET /connections/:id` gives the `SyncState` rows of `biscuit.store.listSyncStates`. The
   `cursor` of a row is not in the answer.
