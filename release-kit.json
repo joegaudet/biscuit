@@ -1,0 +1,7 @@
+{
+  "repo": "joegaudet/biscuit",
+  "npm": {
+    "packages": "packages/*"
+  },
+  "pages": true
+}
