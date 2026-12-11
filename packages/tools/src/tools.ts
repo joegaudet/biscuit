@@ -153,8 +153,8 @@ const REF_SCHEMA = {
 const TYPES_NOTE =
   'Each record has a native type of its service (for example "pull_request" of github, ' +
   '"message" of slack). Some records also map onto a shared type, which is the same for ' +
-  'each service: "person", "message", "thread", "work-item", "repo". Set "type" to a native ' +
-  'type name. To use a shared type, set "type" to the shared type and "shared" to true.'
+  'each service: "person", "message", "thread", "work-item", "repo", "event". Set "type" to a ' +
+  'native type name. To use a shared type, set "type" to the shared type and "shared" to true.'
 
 const SCHEMAS = {
   biscuit_find_actions: {
