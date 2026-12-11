@@ -28,8 +28,9 @@ describe('docs/site Ember Workbench badge', () => {
 })
 
 describe('docs/site claims', () => {
-  it('has no npm badge and no live demo before they exist', () => {
+  it('has no npm badge, and the demo section points to the guide', () => {
     assert.doesNotMatch(html, /img\.shields\.io|badge\.fury\.io/)
-    assert.match(html, /<section id="demo"[^>]*\bhidden\b/)
+    assert.doesNotMatch(html, /<section id="demo"[^>]*\bhidden\b/)
+    assert.match(html, /<div id="demo-root">[\s\S]*?href="guide\/#\/demo"/)
   })
 })

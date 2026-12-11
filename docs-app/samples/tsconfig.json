@@ -1,0 +1,13 @@
+{
+  // The node-side samples of the guide. `tsc -p samples` checks each file against the built
+  // packages. The pages show the files themselves (imported ?raw).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": ["."]
+}

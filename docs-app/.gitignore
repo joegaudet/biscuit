@@ -1,0 +1,4 @@
+/dist/
+/tmp/
+# Written by scripts/connector-data.mjs before each build, typecheck and test run.
+/.generated/

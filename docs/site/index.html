@@ -173,7 +173,8 @@
           </div>
           <figcaption>
             A drawing of two tool calls: a read of the mirror, and a public write that waits for
-            approval. The live demo is not ready. The <a href="guide/">guide</a> has the real calls.
+            approval. The <a href="guide/#/demo">demo</a> in the guide runs these calls against fake
+            services.
           </figcaption>
         </figure>
       </div>
@@ -232,8 +233,8 @@
             </svg>
             <h3>Generated UI for agents</h3>
             <p>
-              The plan pairs each shared type with a Marquetry catalog entry: a card for a person, a
-              message, a thread, a work item and a repo. This part is not built yet.
+              <code>@biscuit-ts/marquetry</code> is a Marquetry catalog. It has a card for a record,
+              a list of linked records and an approval card.
             </p>
           </article>
         </div>
@@ -259,7 +260,7 @@
             <h3>An Ember developer</h3>
             <p>
               Run the web process and the worker beside your app. Write the policy in your own code.
-              The Ember addon is in build: a connect flow, a sync status panel and an approval card.
+              The Ember addon has a connect flow, a sync status panel and an approval card.
             </p>
           </article>
           <article>
@@ -340,7 +341,7 @@
                 <th scope="row">GitHub</th>
                 <td><code>@biscuit-ts/github</code></td>
                 <td>Reads and writes. The actions come from the GitHub OpenAPI description.</td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <th scope="row">Slack</th>
@@ -349,13 +350,13 @@
                   Reads and writes. Slack has no current OpenAPI file, so the actions come from the
                   types of the Slack Web API SDK.
                 </td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <th scope="row">Linear</th>
                 <td><code>@biscuit-ts/linear</code></td>
                 <td>Reads and writes. The actions come from the Linear GraphQL schema.</td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <th scope="row">Notion</th>
@@ -364,13 +365,13 @@
                   Reads and writes. The actions come from the endpoint definitions of the Notion
                   SDK.
                 </td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <th scope="row">Benchdog</th>
                 <td><code>@biscuit-ts/benchdog</code></td>
                 <td>The feature flags and experiments of a Benchdog server.</td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <th scope="row">Kiln</th>
@@ -379,13 +380,13 @@
                   Read only. Kiln has no data API, so the connector reads GitHub and
                   <code>links.json</code>.
                 </td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <th scope="row">Lumberyard</th>
                 <td><code>@biscuit-ts/lumberyard</code></td>
                 <td>Read only. Lumberyard has no write API for machines today.</td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
             </tbody>
           </table>
@@ -537,7 +538,7 @@ const done = await biscuit.approvals.approve(pending[0].id, admin)</code></pre>
               <tr>
                 <td><code>@biscuit-ts/server</code></td>
                 <td>The web process: OAuth, webhooks, the action and query API</td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <td>
@@ -545,14 +546,14 @@ const done = await biscuit.approvals.approve(pending[0].id, admin)</code></pre>
                   <code>notion</code>
                 </td>
                 <td>The four service connectors</td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <td>
                   <code>@biscuit-ts/benchdog</code>, <code>kiln</code>, <code>lumberyard</code>
                 </td>
                 <td>The three connectors for Workbench apps</td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <td><code>@biscuit-ts/test-support</code></td>
@@ -565,7 +566,7 @@ const done = await biscuit.approvals.approve(pending[0].id, admin)</code></pre>
                   A v2 addon: reactive resources, the connect flow, the sync status panel and the
                   approval card
                 </td>
-                <td><span class="status planned">In build</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <td>
@@ -575,12 +576,15 @@ const done = await biscuit.approvals.approve(pending[0].id, admin)</code></pre>
                   Live change notices through Dovetail, WarpDrive records through Millwork, and
                   Marquetry catalog entries
                 </td>
-                <td><span class="status planned">Planned</span></td>
+                <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
                 <td><code>biscuit-rails</code>, <code>biscuit-django</code></td>
-                <td>Thin clients that call the Biscuit server</td>
-                <td><span class="status planned">Planned</span></td>
+                <td>
+                  Thin clients that call the Biscuit server. They are in <code>ruby/</code> and
+                  <code>python/</code>. The names are not final.
+                </td>
+                <td><span class="status">In the repo</span></td>
               </tr>
             </tbody>
           </table>
@@ -614,14 +618,18 @@ pnpm build</code></pre>
         </p>
       </section>
 
-      <!-- WI-30: the live demo goes in this section. It is hidden until the demo exists.
-           To fill it: remove the `hidden` attribute, put the demo in #demo-root, add a
-           "Live demo" link (#demo) to the bar, and add ["Live demo", "#demo"] to
-           workbench-footer.json. Keep the demo out of the hero (BRAND.md, section 5). -->
-      <section id="demo" data-work-item="WI-30" hidden>
+      <!-- WI-30: this section points to the demo page of the guide. The demo is a simulation
+           in the page. Keep the demo out of the hero (BRAND.md, section 5). -->
+      <section id="demo" data-work-item="WI-30">
         <p class="eyebrow">Demo</p>
-        <h2>The live demo</h2>
-        <div id="demo-root"></div>
+        <h2>Try the demo</h2>
+        <div id="demo-root">
+          <p>
+            The demo is a simulation in the page: the services are fake and a script plays the
+            agent. The Biscuit runtime, the tools and the components are real.
+          </p>
+          <p><a href="guide/#/demo" role="button">Open the demo</a></p>
+        </div>
       </section>
     </main>
 

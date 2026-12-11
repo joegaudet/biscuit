@@ -1,0 +1,10 @@
+# fly.toml: the worker process on Fly.io. NOT RUN: nobody deployed this file.
+# It has no [http_service] section: the worker listens on no port.
+app = "acme-biscuit-worker"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[processes]
+  worker = "node worker.js"
