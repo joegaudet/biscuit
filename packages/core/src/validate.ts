@@ -20,31 +20,44 @@ const WRAPPERS = new Set([
 ])
 const validators = new WeakMap<JsonSchema, Validator>()
 
-function validatorOf(action: ActionMeta): Validator {
-  let validator = validators.get(action.input)
+function validatorOf(schema: JsonSchema, label: string): Validator {
+  let validator = validators.get(schema)
   if (!validator) {
     try {
       validator = new Validator(
-        action.input as ConstructorParameters<typeof Validator>[0],
+        schema as ConstructorParameters<typeof Validator>[0],
         '2020-12',
         false,
       )
     } catch {
-      throw new BiscuitError('CONFIG', `${action.name}: the input schema is invalid.`)
+      throw new BiscuitError('CONFIG', `${label} is invalid.`)
     }
-    validators.set(action.input, validator)
+    validators.set(schema, validator)
   }
   return validator
 }
 
 /** Checks an input against the input schema of an action. Returns the issues, deepest first. */
 export function inputIssues(action: ActionMeta, input: unknown): InputIssue[] {
+  return issuesOf(action.input, input, `${action.name}: the input schema`)
+}
+
+/**
+ * Checks any value against a JSON Schema (draft 2020-12). Returns the issues, deepest first, and
+ * `[]` for a valid value. Throws `BiscuitError('CONFIG')` when the schema itself is invalid.
+ * `inputIssues` uses it with the input schema of an action.
+ */
+export function schemaIssues(schema: JsonSchema, value: unknown): InputIssue[] {
+  return issuesOf(schema, value, 'The schema')
+}
+
+function issuesOf(schema: JsonSchema, input: unknown, label: string): InputIssue[] {
   let result
   try {
-    result = validatorOf(action).validate(input)
+    result = validatorOf(schema, label).validate(input)
   } catch (error) {
     if (error instanceof BiscuitError) throw error
-    throw new BiscuitError('CONFIG', `${action.name}: the input schema cannot be used.`)
+    throw new BiscuitError('CONFIG', `${label} cannot be used.`)
   }
   if (result.valid) return []
   const seen = new Set<string>()

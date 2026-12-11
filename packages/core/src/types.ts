@@ -144,6 +144,13 @@ export interface OAuth2Spec {
   readonly authorizeUrl: string
   readonly tokenUrl: string
   readonly scopes: readonly string[]
+  /** Joins the scopes in the `scope` parameter of the authorize URL. Default `' '` (a space). */
+  readonly scopeSeparator?: string
+  /**
+   * The body of the request to the token URL, for the code exchange and the standard refresh.
+   * `form`: `application/x-www-form-urlencoded`. `json`: a JSON object. Default `form`.
+   */
+  readonly tokenRequest?: 'form' | 'json'
   /** The secret names that the connector needs, for example `clientId`, `clientSecret`. */
   readonly secrets: readonly string[]
   /** `basic`: client id and secret in a Basic header at the token URL. Default `body`. */
@@ -240,6 +247,27 @@ export interface HttpResponse<T = unknown> {
 export interface HttpClient {
   request<T = unknown>(request: HttpRequest): Promise<HttpResponse<T>>
 }
+
+/**
+ * What a connector says a response means, when the status alone does not say it.
+ *
+ * - `rate-limited`: the limit is used up. The client waits and tries again, then fails with
+ *   `RATE_LIMITED`. `retryAfterSeconds` is the wait. `resetAt` is an ISO time, used when
+ *   `retryAfterSeconds` is absent. With neither, the client reads `Retry-After`, then
+ *   `Connector.rateLimit`, then backs off.
+ * - `needs-reauth`: the token is not valid. The client refreshes one time and tries again, then
+ *   fails with `NEEDS_REAUTH`.
+ * - `error`: the call failed. The client throws `UPSTREAM` with this message. Never put a secret
+ *   in the message.
+ */
+export type ResponseClass =
+  | {
+      readonly kind: 'rate-limited'
+      readonly resetAt?: string
+      readonly retryAfterSeconds?: number
+    }
+  | { readonly kind: 'needs-reauth' }
+  | { readonly kind: 'error'; readonly message: string }
 
 export interface RateLimit {
   readonly limit?: number
@@ -450,6 +478,20 @@ export interface Connector {
   readonly references?: readonly Reference[]
   /** Reads the rate limit from a response. */
   rateLimit?(response: { status: number; headers: Headers }): RateLimit | undefined
+  /**
+   * Optional: says what a response means. The HTTP client calls it for each response, of any
+   * status, before its own rules. `undefined` leaves the response to the default rules (429 is a
+   * rate limit, 401 needs a new grant, each other status that is not 2xx is `UPSTREAM`).
+   *
+   * `data` is the parsed body. It is `undefined` for a body that is not text or JSON: the client
+   * does not read a binary body to classify it. Use it for a service that reports a rate limit
+   * with a 403 or a 400, or an error in a 200 body.
+   */
+  classify?(response: {
+    status: number
+    headers: Headers
+    data: unknown
+  }): ResponseClass | undefined
   /** The schema operations that have no action on purpose, with the reason (parity check). */
   readonly skipped?: Readonly<Record<string, string>>
 }
@@ -589,6 +631,19 @@ export interface SyncState {
   readonly records: number
 }
 
+/** A lease that `Store.lease` gave. Only the holder of the token can renew or release it. */
+export interface Lease {
+  /** The owner token. Unique for each acquire. */
+  readonly token: string
+  /**
+   * Moves the expiry to `ttlMs` from now (default: the ttl of the acquire). `false` when the
+   * lease is lost: it expired and another holder took it, or it was released.
+   */
+  renew(ttlMs?: number): Promise<boolean>
+  /** Gives the lease up. Does nothing when another holder has it. */
+  release(): Promise<void>
+}
+
 /**
  * The storage contract. `@biscuit-ts/store` implements it for Postgres and `memoryStore` of this
  * package implements it in memory. `storeConformance` of `@biscuit-ts/store/conformance` checks
@@ -665,6 +720,24 @@ export interface Store {
    * it when a verified webhook fails after the claim.
    */
   releaseDelivery?(connector: string, deliveryId: string): Promise<void>
+  /**
+   * Optional: takes the lease of a key for `ttlMs`. Returns `undefined` while another holder has
+   * a lease that did not expire. Atomic: of two calls at one time, one wins. An expired lease can
+   * be taken over; the renew of the old holder then returns `false`.
+   *
+   * The store measures the expiry with its own clock (the database clock in Postgres), so the
+   * clocks of the callers do not matter. The worker uses it so one worker runs a resource.
+   */
+  lease?(key: string, ttlMs: number): Promise<Lease | undefined>
+  /**
+   * Optional: the connections of each tenant that are not removed, oldest first, in pages. The
+   * default page is 100 and the largest is 500. With it, the worker needs no list of tenants.
+   * Server code only: it crosses tenants, so never pass its answer to a caller.
+   */
+  listSyncableConnections?(options?: {
+    limit?: number
+    cursor?: string
+  }): Promise<{ connections: readonly Connection[]; cursor?: string }>
 
   // approvals
   createApproval(approval: Approval): Promise<Approval>
@@ -695,10 +768,23 @@ export interface Store {
 /** Reads the secrets of a connector: client id, client secret, signing key. Till implements it. */
 export type SecretSource = (connector: string, name: string) => Promise<string | undefined>
 
+/** A record that a change removed, with the scope it had in this connection before the delete. */
+export interface RemovedRecord {
+  readonly ref: RecordRef
+  /** The scope of the copy of this connection, read before the delete. Absent when it had none. */
+  readonly scope?: string
+  readonly connectionId: string
+}
+
 /** Gets each change of the mirror, after the store has it. `@biscuit-ts/dovetail` listens here. */
 export type ChangeListener = (event: {
   tenant: string
   connection: Connection
   records: readonly StoredRecord[]
   deleted: readonly RecordRef[]
+  /**
+   * One entry for each ref of `deleted`, in the same order, with the scope the record had. The
+   * runtime always sets it. It is optional so that an event built by hand stays valid.
+   */
+  removed?: readonly RemovedRecord[]
 }) => void | Promise<void>

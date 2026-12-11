@@ -32,6 +32,7 @@ import type {
   QueryPage,
   RateLimit,
   RecordRef,
+  RemovedRecord,
   Risk,
   RunResult,
   SecretSource,
@@ -41,6 +42,18 @@ import type {
   Visibility,
   WebhookRequest,
 } from './types.js'
+
+/** How the HTTP clients of the runtime retry. Each field has the default of `createHttpClient`. */
+export interface BiscuitHttpOptions {
+  /** Retries after the first try, for a rate limit and 5xx. Default 3. */
+  readonly maxRetries?: number
+  /** The first backoff wait. It doubles on each retry. Default 500. */
+  readonly baseDelayMs?: number
+  /** The longest single wait. A longer wait fails at once with `RATE_LIMITED`. Default 30000. */
+  readonly maxDelayMs?: number
+  /** Waits. A test passes one that does not wait. */
+  readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
+}
 
 export interface BiscuitOptions {
   readonly connectors: readonly Connector[]
@@ -59,6 +72,8 @@ export interface BiscuitOptions {
   readonly now?: () => Date
   /** How long a pending approval can still run. Default 86400 (one day). */
   readonly approvalTtlSeconds?: number
+  /** Retry settings for each HTTP client that the runtime makes. */
+  readonly http?: BiscuitHttpOptions
 }
 
 export interface RunOptions {
@@ -132,6 +147,12 @@ export interface Biscuit {
   ): Promise<RunResult<O>>
   readonly approvals: BiscuitApprovals
   query(query: Query, caller: Caller): Promise<QueryPage>
+  /**
+   * What the caller can see for this query: the decision that `query` uses. It asks
+   * `policy.filterQuery`. Throws `REFUSED` when the policy refuses or the caller has no tenant,
+   * and `NO_POLICY` with no policy (in development mode it returns `{}`).
+   */
+  visibility(query: Query, caller: Caller): Promise<Visibility>
   get(ref: RecordRef, caller: Caller): Promise<StoredRecord | undefined>
   links(ref: RecordRef, caller: Caller): Promise<readonly Link[]>
   readonly connections: BiscuitConnections
@@ -298,24 +319,26 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
     const clientSecret = spec.secrets.includes('clientSecret')
       ? await context.secret('clientSecret')
       : undefined
-    const body = new URLSearchParams(params)
+    const json = spec.tokenRequest === 'json'
+    const fields: Record<string, string> = { ...params }
     const headers: Record<string, string> = {
       accept: 'application/json',
-      'content-type': 'application/x-www-form-urlencoded',
+      'content-type': json ? 'application/json' : 'application/x-www-form-urlencoded',
     }
     if (spec.clientAuth === 'basic') {
       const pair = `${encodeURIComponent(clientId)}:${encodeURIComponent(clientSecret ?? '')}`
       headers.authorization = `Basic ${Buffer.from(pair).toString('base64')}`
     } else {
-      body.set('client_id', clientId)
-      if (clientSecret !== undefined) body.set('client_secret', clientSecret)
+      fields.client_id = clientId
+      if (clientSecret !== undefined) fields.client_secret = clientSecret
     }
+    const body = json ? JSON.stringify(fields) : new URLSearchParams(fields).toString()
     let response: Response
     try {
       response = await context.fetch(spec.tokenUrl, {
         method: 'POST',
         headers,
-        body: body.toString(),
+        body,
       })
     } catch {
       throw new BiscuitError(
@@ -456,6 +479,7 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
       credentials: request => credentialsOf(connection, request),
       fetch: doFetch,
       now,
+      ...options.http,
       ...(onRateLimit ? { onRateLimit } : {}),
     })
     return {
@@ -578,7 +602,16 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
     const context = contextFor(connection, signal, limit => {
       rateLimit = limit
     })
-    const output = (await item.run(context, input)) as O
+    let output: O
+    try {
+      output = (await item.run(context, input)) as O
+    } catch (error) {
+      // An action can find a lost grant with no 401: an error body, or its own check.
+      if (error instanceof BiscuitError && error.code === 'NEEDS_REAUTH') {
+        await markNeedsReauth(connection)
+      }
+      throw error
+    }
     return rateLimit ? { output, rateLimit } : { output }
   }
 
@@ -987,7 +1020,9 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
       url.searchParams.set('response_type', 'code')
       url.searchParams.set('client_id', await context.secret('clientId'))
       url.searchParams.set('redirect_uri', start.redirectUri)
-      if (spec.scopes.length > 0) url.searchParams.set('scope', spec.scopes.join(' '))
+      if (spec.scopes.length > 0) {
+        url.searchParams.set('scope', spec.scopes.join(spec.scopeSeparator ?? ' '))
+      }
       url.searchParams.set('state', state)
       if (pkce) {
         url.searchParams.set('code_challenge', pkce.challenge)
@@ -1089,6 +1124,42 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
 
   // ── webhooks and changes ──
 
+  /** The scope of the copy that this connection holds, for each ref the store has. */
+  async function scopesBefore(
+    connection: Connection,
+    refs: readonly RecordRef[],
+  ): Promise<Map<string, string>> {
+    const scopes = new Map<string, string>()
+    const groups = new Map<string, { connector: string; type: string; ids: string[] }>()
+    for (const ref of refs) {
+      const key = JSON.stringify([ref.connector, ref.type])
+      const group = groups.get(key) ?? { connector: ref.connector, type: ref.type, ids: [] }
+      group.ids.push(ref.id)
+      groups.set(key, group)
+    }
+    for (const group of groups.values()) {
+      for (let start = 0; start < group.ids.length; start += 100) {
+        // Best effort: a store that cannot answer leaves the scope absent. The delete still runs.
+        const page = await store
+          .query(
+            connection.tenant,
+            {
+              connectors: [group.connector],
+              type: group.type,
+              ids: group.ids.slice(start, start + 100),
+              limit: 100,
+            },
+            { connections: [connection.id] },
+          )
+          .catch(() => undefined)
+        for (const record of page?.records ?? []) {
+          if (record.scope !== undefined) scopes.set(refKey(record), record.scope)
+        }
+      }
+    }
+    return scopes
+  }
+
   async function apply(connection: Connection, changes: readonly Change[]): Promise<void> {
     const tenant = tenantOf({ tenant: connection.tenant })
     const connector = connectorOf(connection.connector)
@@ -1117,20 +1188,47 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
     }
     if (resolved.length === 0) return
 
-    const changed = await store.applyChanges(connection, resolved)
     const wasDeleted = new Set<string>()
+    const doomed = new Map<string, RecordRef>()
     for (const change of resolved) {
-      if (change.op === 'delete') wasDeleted.add(refKey(change.ref))
-      else if (change.op === 'upsert' && change.record.deleted)
-        wasDeleted.add(refKey(change.record))
-      else if (change.op === 'upsert') wasDeleted.delete(refKey(change.record))
+      if (change.op === 'refetch') continue
+      const ref = change.op === 'delete' ? change.ref : change.record
+      const key = refKey(ref)
+      if (change.op === 'delete' || change.record.deleted) {
+        wasDeleted.add(key)
+        doomed.set(key, toRef(ref))
+      } else {
+        wasDeleted.delete(key)
+      }
     }
+    // The scope of each record that a change can remove, read before the store forgets it.
+    const scopes = await scopesBefore(connection, [...doomed.values()])
+    for (const change of resolved) {
+      // A tombstone can still state its scope, when the store never had the record.
+      if (change.op !== 'upsert' || !change.record.deleted) continue
+      const key = refKey(change.record)
+      if (!scopes.has(key) && change.record.scope !== undefined) {
+        scopes.set(key, change.record.scope)
+      }
+    }
+
+    const changed = await store.applyChanges(connection, resolved)
     const records: StoredRecord[] = []
     const deleted: RecordRef[] = []
+    const removed: RemovedRecord[] = []
     for (const ref of changed) {
       const record = wasDeleted.has(refKey(ref)) ? undefined : await store.getRecord(tenant, ref)
-      if (record && !record.deleted) records.push(record)
-      else deleted.push(toRef(ref))
+      if (record && !record.deleted) {
+        records.push(record)
+        continue
+      }
+      const scope = scopes.get(refKey(ref))
+      deleted.push(toRef(ref))
+      removed.push({
+        ref: toRef(ref),
+        ...(scope === undefined ? {} : { scope }),
+        connectionId: connection.id,
+      })
     }
     if (records.length === 0 && deleted.length === 0) return
 
@@ -1146,7 +1244,7 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
     let failure: { error: unknown } | undefined
     for (const listener of [...listeners]) {
       try {
-        await listener({ tenant, connection, records, deleted })
+        await listener({ tenant, connection, records, deleted, removed })
       } catch (error) {
         failure ??= { error }
       }
@@ -1214,6 +1312,7 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
     run,
     approvals,
     query: runQuery,
+    visibility: visibilityOf,
     get: getRecord,
     links: linksOf,
     connections,

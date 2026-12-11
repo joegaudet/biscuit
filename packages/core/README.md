@@ -250,7 +250,7 @@ for await (const page of paginate(biscuit.action('acme.issues.list'), context, {
 
 ```ts
 function createHttpClient(options: {
-  connector: Pick<Connector, 'id' | 'baseUrl' | 'headers' | 'authorize' | 'rateLimit'>
+  connector: Pick<Connector, 'id' | 'baseUrl' | 'headers' | 'authorize' | 'rateLimit' | 'classify'>
   connection: Connection
   credentials: (options?: { refresh?: boolean }) => Promise<Credentials>
   fetch?: typeof fetch
@@ -289,12 +289,49 @@ const bearer: Authorize // the default: `Authorization: Bearer <accessToken>`
 
 Errors:
 
-| Case                                              | Error                         |
-| ------------------------------------------------- | ----------------------------- |
-| 429 after the retries, or a wait that is too long | `RATE_LIMITED`, `status: 429` |
-| 401 after new credentials                         | `NEEDS_REAUTH`, `status: 401` |
-| Any other status from 400                         | `UPSTREAM`, with `status`     |
-| No response                                       | `UPSTREAM`, no `status`       |
+| Case                                                       | Error                         |
+| ---------------------------------------------------------- | ----------------------------- |
+| A rate limit after the retries, or a wait that is too long | `RATE_LIMITED`, with `status` |
+| 401 (or a classified `needs-reauth`) after new credentials | `NEEDS_REAUTH`, with `status` |
+| A classified `error`                                       | `UPSTREAM`, with `status`     |
+| Any other status from 400                                  | `UPSTREAM`, with `status`     |
+| No response                                                | `UPSTREAM`, no `status`       |
+
+### `Connector.classify`
+
+Some services do not use 429 and 401. GitHub sends a 403 for a rate limit. Linear sends a 400.
+Slack sends a 200 with `{ ok: false, error }`. A connector states what such a response means:
+
+```ts
+classify?(response: { status: number; headers: Headers; data: unknown }):
+  | { kind: 'rate-limited'; resetAt?: string; retryAfterSeconds?: number }
+  | { kind: 'needs-reauth' }
+  | { kind: 'error'; message: string }
+  | undefined
+```
+
+The client calls it for **each** response, of any status, before its own rules.
+
+- `undefined`: the default rules apply (steps 6 to 8).
+- `rate-limited`: the same path as a 429. The client waits and tries again, for each method.
+  The wait is `retryAfterSeconds`, else the time to `resetAt`, else `Retry-After`, else the
+  reset of `connector.rateLimit`, else the backoff. Then it throws `RATE_LIMITED`.
+- `needs-reauth`: the same path as a 401. One refresh, one more try, then `NEEDS_REAUTH`.
+- `error`: `UPSTREAM` with `<METHOD> <url> failed: <message>`. No retry. The tokens of the
+  connection are removed from the message.
+
+`data` is the parsed body. It is `undefined` for a body that is not text or JSON. A classified
+response is never returned to the caller, also when its status is 200.
+
+```ts
+defineConnector({
+  // …
+  classify: ({ status, headers }) =>
+    status === 403 && headers.get('x-ratelimit-remaining') === '0'
+      ? { kind: 'rate-limited', retryAfterSeconds: 60 }
+      : undefined,
+})
+```
 
 `error.details` is `{ method, url, body?, rateLimit? }`. `url` has no query. `body` is the first
 500 characters of the response, with each token of the connection replaced by `[redacted]`.
@@ -317,7 +354,11 @@ const { data, status, headers } = await http.request<Issue[]>({
 ```ts
 function validateInput(action: ActionMeta, input: unknown): void
 function inputIssues(action: ActionMeta, input: unknown): { path: string; message: string }[]
+function schemaIssues(schema: JsonSchema, value: unknown): { path: string; message: string }[]
 ```
+
+`schemaIssues` is the validator behind `inputIssues`. Use it to check any value against any
+JSON Schema, for example a request body. An invalid schema throws `CONFIG`.
 
 `biscuit.run` calls `validateInput` first. It checks the input against `action.input` with
 [`@cfworker/json-schema`](https://www.npmjs.com/package/@cfworker/json-schema) (draft 2020-12).
@@ -352,6 +393,13 @@ interface BiscuitOptions {
   stateSecret?: string // 16 characters or more; needed for connections.start
   now?: () => Date
   approvalTtlSeconds?: number // default 86400
+  http?: {
+    // retry settings of each HTTP client the runtime makes
+    maxRetries?: number // default 3
+    baseDelayMs?: number // default 500
+    maxDelayMs?: number // default 30000
+    sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
+  }
 }
 
 interface Biscuit {
@@ -368,6 +416,7 @@ interface Biscuit {
   ): Promise<RunResult<O>>
   readonly approvals: BiscuitApprovals
   query(query: Query, caller: Caller): Promise<QueryPage>
+  visibility(query: Query, caller: Caller): Promise<Visibility>
   get(ref: RecordRef, caller: Caller): Promise<StoredRecord | undefined>
   links(ref: RecordRef, caller: Caller): Promise<readonly Link[]>
   readonly connections: BiscuitConnections
@@ -405,7 +454,11 @@ biscuit.actions({ connector: 'github', risk: 'read', search: 'pull request' })
 
 `http(connection)` and `context(connection, signal?)` are for server and worker code.
 `context` returns a `SyncContext`: `{ connection, http, tenant, signal?, settings, record(ref) }`.
-A `NEEDS_REAUTH` from this client also sets the connection to `needs-reauth`.
+A `NEEDS_REAUTH` from this client also sets the connection to `needs-reauth`. So does a
+`NEEDS_REAUTH` that an action throws in `run` or in an approval, with or without an HTTP call.
+
+`http` sets how these clients retry. A test passes `http: { sleep: async () => {} }` so a
+retry does not wait.
 
 ## Run an action
 
@@ -495,11 +548,15 @@ if (done.state === 'failed') console.error(done.error)
 
 ```ts
 query(query: Query, caller: Caller): Promise<QueryPage>
+visibility(query: Query, caller: Caller): Promise<Visibility>
 get(ref: RecordRef, caller: Caller): Promise<StoredRecord | undefined>
 links(ref: RecordRef, caller: Caller): Promise<readonly Link[]>
 ```
 
-Each of the three does this first:
+`visibility` runs steps 1 and 2 below and returns the `Visibility`. It reads no record. Use it
+to make the same decision outside a query, for example for a live room. It throws like `query`.
+
+`query`, `get` and `links` each do this first:
 
 1. `caller.tenant` is empty → `REFUSED` (NFR-4).
 2. `policy.filterQuery(query, caller)` returns a `Visibility`, or `'refuse'`.
@@ -563,7 +620,8 @@ It picks the auth spec: `authIndex`, else the first `oauth2` spec or `custom` sp
 needs `caller.userId`: `INVALID_INPUT`. No `stateSecret` → `CONFIG`.
 
 For `oauth2`, the URL is `authorizeUrl` with `extraAuthorizeParams`, `response_type=code`,
-`client_id` (the secret `clientId`), `redirect_uri`, `scope` (joined with a space) and `state`.
+`client_id` (the secret `clientId`), `redirect_uri`, `scope` and `state`. The scopes are joined
+with `spec.scopeSeparator` (default: a space).
 With `pkce: true` it adds `code_challenge` and `code_challenge_method=S256`.
 
 For `custom`, the URL is `spec.startUrl(context, state)`.
@@ -588,7 +646,8 @@ For `custom`, the URL is `spec.startUrl(context, state)`.
 4. `oauth2`: it posts `grant_type=authorization_code`, `code`, `redirect_uri` and
    `code_verifier` to `tokenUrl`. The client id and secret go in the body, or in a Basic header
    with `clientAuth: 'basic'`. The secret `clientSecret` is sent only when `spec.secrets` names
-   it. A failed exchange throws `UPSTREAM`.
+   it. The body is a URL-encoded form. With `spec.tokenRequest: 'json'` it is a JSON object.
+   The standard refresh uses the same format. A failed exchange throws `UPSTREAM`.
 5. The credentials come from `access_token`, `refresh_token`, `token_type` and `expires_in`,
    or from `spec.credentials(token)` when the spec has it.
 6. `spec.identify(context, token)` gives the account.
@@ -680,10 +739,17 @@ the context of that connection, then `apply`.
 2. Each `refetch` change goes to the first sync resource with `fetch` whose `types` holds the
    type. A record becomes an `upsert`. `undefined` becomes a `delete`. With no such resource,
    the change is dropped.
-3. `store.applyChanges(connection, changes)`.
-4. The link pass, for the refs that the store returned.
-5. Each listener gets `{ tenant, connection, records, deleted }`. Each listener runs. Then
-   `apply` throws the first listener error, if there is one. The store already has the data.
+3. It reads the scope of each record that a change can delete, from the copy of this
+   connection. This is best effort: when the read fails, the scope is absent.
+4. `store.applyChanges(connection, changes)`.
+5. The link pass, for the refs that the store returned.
+6. Each listener gets `{ tenant, connection, records, deleted, removed }`. Each listener runs.
+   Then `apply` throws the first listener error, if there is one. The store already has the data.
+
+`removed` has one entry for each ref of `deleted`, in the same order:
+`{ ref, scope?, connectionId }`. `scope` is the scope the record had before the delete. A
+listener uses it to tell the right audience, for example one live room. `scope` is absent when
+the record had none. The type marks `removed` optional so an event built by hand stays valid.
 
 ```ts
 const off = biscuit.onChange(({ tenant, records, deleted }) => notify(tenant, records, deleted))
@@ -780,6 +846,10 @@ skips no check.
 - `updateApproval` follows the transition table of the `Store` contract. A change of state
   that the table does not allow throws `REFUSED`.
 - `claimDelivery` throws `INVALID_INPUT` on an empty connector or an empty id.
+- `lease(key, ttlMs)` gives the lease to one holder. It reads the time from the `now` option,
+  the way the Postgres store reads the database clock.
+- `listSyncableConnections({ limit?, cursor? })` returns the connections of each tenant that
+  are not `removed`, oldest first.
 
 Two things differ from the Postgres store on purpose. Search is a substring match with no
 stemming. There is no semantic search.
@@ -858,4 +928,8 @@ The runtime relies on these points:
 - `updateApproval` must be a compare-and-set on the state. The `Store` interface has the
   table. The runtime relies on the throw: of two decisions at one time, one must fail.
 - `Visibility.scopes` is fail closed: a connector that it does not name is hidden.
+- `lease` and `listSyncableConnections` are optional. With `lease`, the worker lets one worker
+  run a resource, whatever the clocks of the workers say. Measure the expiry with one clock:
+  the clock of the store. `renew` and `release` must check the owner token. With
+  `listSyncableConnections`, the worker needs no list of tenants.
 - Run `storeConformance` of `@biscuit-ts/store/conformance` against your store.

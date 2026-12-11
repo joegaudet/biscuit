@@ -7,7 +7,7 @@ export { bearer, createHttpClient } from './http.js'
 export type { HttpClientOptions } from './http.js'
 export { actionsFrom, graphqlAction, paginate, restAction, restRequest } from './operations.js'
 export type { GraphqlActionOptions, PaginateOptions } from './operations.js'
-export { inputIssues, validateInput } from './validate.js'
+export { inputIssues, schemaIssues, validateInput } from './validate.js'
 export type { InputIssue } from './validate.js'
 export { createBiscuit } from './biscuit.js'
 export type {
@@ -15,6 +15,7 @@ export type {
   Biscuit,
   BiscuitApprovals,
   BiscuitConnections,
+  BiscuitHttpOptions,
   BiscuitOptions,
   RunOptions,
   StartOptions,

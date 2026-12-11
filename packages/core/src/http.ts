@@ -1,4 +1,11 @@
-import { isArray, isFunction, isNullOrUndefined, isPlainObject, isString } from '@sindresorhus/is'
+import {
+  isArray,
+  isFunction,
+  isNullOrUndefined,
+  isNumber,
+  isPlainObject,
+  isString,
+} from '@sindresorhus/is'
 import { BiscuitError } from './errors.js'
 import { redact, secretValues } from './util.js'
 import type {
@@ -10,18 +17,22 @@ import type {
   HttpRequest,
   HttpResponse,
   RateLimit,
+  ResponseClass,
 } from './types.js'
 
 export interface HttpClientOptions {
   /** Only these parts of the connector are read. */
-  readonly connector: Pick<Connector, 'id' | 'baseUrl' | 'headers' | 'authorize' | 'rateLimit'>
+  readonly connector: Pick<
+    Connector,
+    'id' | 'baseUrl' | 'headers' | 'authorize' | 'rateLimit' | 'classify'
+  >
   readonly connection: Connection
   /** Returns the credentials. With `refresh: true`, returns new ones (after a 401). */
   readonly credentials: (options?: { refresh?: boolean }) => Promise<Credentials>
   readonly fetch?: typeof fetch
   /** Called with the rate limit of each response that states one. */
   readonly onRateLimit?: (rateLimit: RateLimit) => void
-  /** Retries after the first try, for 429 and 5xx. Default 3. */
+  /** Retries after the first try, for a rate limit (429 or `classify`) and 5xx. Default 3. */
   readonly maxRetries?: number
   /** Waits. Inject it in tests. */
   readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
@@ -201,41 +212,72 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
       const { status } = response
       let rateLimit = connector.rateLimit?.({ status, headers: response.headers })
       const retryAfter = retryAfterMs(response.headers, now())
-      if (status === 429 && !rateLimit) {
+
+      // The body is read one time. `classify` needs it before the status decides anything.
+      let parsed: { data: unknown } | undefined
+      const read = async (): Promise<unknown> => {
+        parsed ??= { data: await parseBody(response, method).catch(() => undefined) }
+        return parsed.data
+      }
+      let verdict: ResponseClass | undefined
+      if (connector.classify) {
+        const data = await read()
+        verdict = connector.classify({
+          status,
+          headers: response.headers,
+          data: data instanceof ArrayBuffer ? undefined : data,
+        })
+      }
+      const limited = verdict ? verdict.kind === 'rate-limited' : status === 429
+      const reauth = verdict ? verdict.kind === 'needs-reauth' : status === 401 && withAuth
+
+      // The wait that the connector asks for, when `classify` gave one.
+      let askedWait: number | undefined
+      if (verdict?.kind === 'rate-limited') {
+        if (isNumber(verdict.retryAfterSeconds) && Number.isFinite(verdict.retryAfterSeconds)) {
+          askedWait = Math.max(0, verdict.retryAfterSeconds * 1000)
+        } else if (isString(verdict.resetAt)) {
+          const reset = Date.parse(verdict.resetAt)
+          if (!Number.isNaN(reset)) askedWait = Math.max(0, reset - now().getTime())
+        }
+      }
+      if (limited && !rateLimit) {
+        const wait = askedWait ?? retryAfter
         rateLimit = {
           remaining: 0,
-          ...(retryAfter === undefined
+          ...(wait === undefined
             ? {}
-            : { resetAt: new Date(now().getTime() + retryAfter).toISOString() }),
+            : { resetAt: new Date(now().getTime() + wait).toISOString() }),
         }
       }
       if (rateLimit) options.onRateLimit?.(rateLimit)
 
-      if (status >= 200 && status < 300) {
-        const data = (await parseBody(response, method)) as T
+      if (!verdict && status >= 200 && status < 300) {
+        const data = (parsed ? parsed.data : await parseBody(response, method)) as T
         return { status, headers: response.headers, data }
       }
 
       const secrets = secretValues(credentials)
 
-      if (status === 401 && withAuth) {
+      if (reauth) {
         await response.body?.cancel().catch(() => undefined)
-        if (!refreshed && canResend) {
+        if (withAuth && !refreshed && canResend) {
           refreshed = true
           credentials = await options.credentials({ refresh: true })
           continue
         }
         throw new BiscuitError(
           'NEEDS_REAUTH',
-          `${label} returned 401. The connection needs a new grant.`,
+          `${label} returned ${status}. The connection needs a new grant.`,
           { status, details: { connectionId: connection.id } },
         )
       }
 
-      const retryable = status === 429 || (status >= 500 && IDEMPOTENT.has(method))
+      const retryable =
+        limited || (!verdict && status >= 500 && status < 600 && IDEMPOTENT.has(method))
       if (retryable && canResend && retries < maxRetries) {
-        let wait = retryAfter
-        if (wait === undefined && status === 429 && rateLimit?.resetAt) {
+        let wait = askedWait ?? retryAfter
+        if (wait === undefined && limited && rateLimit?.resetAt) {
           const reset = Date.parse(rateLimit.resetAt)
           if (!Number.isNaN(reset)) wait = Math.max(0, reset - now().getTime())
         }
@@ -248,22 +290,25 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         }
       }
 
-      const data = await parseBody(response, method).catch(() => undefined)
-      const excerpt = excerptOf(data, secrets)
+      const excerpt = excerptOf(await read(), secrets)
       const details = {
         method,
         url: `${target.origin}${target.pathname}`,
         ...(excerpt === undefined ? {} : { body: excerpt }),
         ...(rateLimit ? { rateLimit } : {}),
       }
-      if (status === 429) {
+      if (limited) {
         throw new BiscuitError(
           'RATE_LIMITED',
-          `${label} returned 429. The rate limit is used up.`,
-          {
-            status,
-            details,
-          },
+          `${label} returned ${status}. The rate limit is used up.`,
+          { status, details },
+        )
+      }
+      if (verdict?.kind === 'error') {
+        throw new BiscuitError(
+          'UPSTREAM',
+          `${label} failed: ${redact(verdict.message, secrets, 300)}`,
+          { status, details },
         )
       }
       throw new BiscuitError('UPSTREAM', `${label} returned ${status}.`, { status, details })

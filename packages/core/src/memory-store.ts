@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { isArray, isNumber, isPlainObject, isString } from '@sindresorhus/is'
 import { BiscuitError } from './errors.js'
 import { getPath, refKey, sameRef, toRef } from './util.js'
@@ -59,6 +60,13 @@ function sameJson(a: unknown, b: unknown): boolean {
     )
   }
   return false
+}
+
+function leaseTtl(ttlMs: unknown): number {
+  if (!isNumber(ttlMs) || !Number.isFinite(ttlMs) || ttlMs <= 0) {
+    throw new BiscuitError('INVALID_INPUT', 'The ttl of a lease must be a number above 0.')
+  }
+  return ttlMs
 }
 
 function linkKey(link: Link): string {
@@ -153,6 +161,7 @@ export function memoryStore(options: MemoryStoreOptions = {}): Store {
   const links = new Map<string, Map<string, Link>>()
   const syncStates = new Map<string, SyncState>()
   const deliveries = new Set<string>()
+  const leases = new Map<string, { token: string; expiresAt: number }>()
   const approvals = new Map<string, Approval>()
   /** Counts the writes, so two copies with one `syncedAt` still have a newest one. */
   let writes = 0
@@ -424,6 +433,60 @@ export function memoryStore(options: MemoryStoreOptions = {}): Store {
     },
     async releaseDelivery(connector, deliveryId) {
       deliveries.delete(`${connector}\n${deliveryId}`)
+    },
+    async lease(key, ttlMs) {
+      if (!isString(key) || key === '') {
+        throw new BiscuitError('INVALID_INPUT', 'A lease needs a key.')
+      }
+      const ttl = leaseTtl(ttlMs)
+      const held = leases.get(key)
+      // The clock of the store decides, like the database clock of the Postgres store.
+      if (held && held.expiresAt > now().getTime()) return undefined
+      const token = randomUUID()
+      leases.set(key, { token, expiresAt: now().getTime() + ttl })
+      return {
+        token,
+        async renew(next) {
+          const current = leases.get(key)
+          if (current?.token !== token || current.expiresAt <= now().getTime()) return false
+          current.expiresAt = now().getTime() + leaseTtl(next ?? ttl)
+          return true
+        },
+        async release() {
+          if (leases.get(key)?.token === token) leases.delete(key)
+        },
+      }
+    },
+    async listSyncableConnections(options = {}) {
+      const limit = Math.min(Math.max(1, Math.trunc(options.limit ?? 100)), MAX_QUERY_LIMIT)
+      let after: readonly [string, string] | undefined
+      if (options.cursor !== undefined) {
+        try {
+          const data: unknown = JSON.parse(Buffer.from(options.cursor, 'base64url').toString())
+          if (isArray(data) && isString(data[0]) && isString(data[1])) after = [data[0], data[1]]
+        } catch {
+          // Falls to the error below.
+        }
+        if (!after) throw new BiscuitError('INVALID_INPUT', 'The cursor is not valid.')
+      }
+      const sortKey = (connection: Connection): readonly [string, string] => [
+        connection.createdAt,
+        connection.id,
+      ]
+      const less = (a: readonly [string, string], b: readonly [string, string]): boolean =>
+        a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])
+      const rows = [...connections.values()]
+        .filter(connection => connection.status !== 'removed')
+        .filter(connection => !after || less(after, sortKey(connection)))
+        .sort((a, b) => (less(sortKey(a), sortKey(b)) ? -1 : 1))
+      const page = rows.slice(0, limit)
+      const last = page.at(-1)
+      return {
+        connections: page.map(copy),
+        ...(rows.length > limit && last
+          ? { cursor: Buffer.from(JSON.stringify(sortKey(last))).toString('base64url') }
+          : {}),
+      }
     },
 
     async createApproval(approval) {
