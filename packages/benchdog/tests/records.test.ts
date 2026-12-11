@@ -77,7 +77,7 @@ describe('mapping', () => {
   })
 
   it('maps an approval in the shape of the code and of the OpenAPI document', () => {
-    const fromCode = approvalToRecord(world().approvals.production![0]!)
+    const fromCode = approvalToRecord({ ...world().approvals.production![0]! })
     expect(fromCode).toMatchObject({
       type: 'approval',
       id: '3f0e8a52-6f1d-4c8e-9a51-0d6f6f1b2c11',

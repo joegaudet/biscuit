@@ -446,12 +446,12 @@ describe('the sink of live updates', () => {
     expect(message.authorRecord === null).toBe(true)
 
     // A plain push of a resource of Dovetail, as a sink that does not know this package does
-    // it. WarpDrive merges: the new attributes are there, but a field that the resource does
-    // not have keeps its last value, and so does the relationship.
+    // it. WarpDrive merges: the feed sends `null` for an absent field, so the attribute is
+    // cleared. The feed has no relationships, so the relationship keeps its last value.
     applyResources(store, live)
     store.push({ data: defaultResources(bare)[1]! } as never)
     expect(message.body).toBe('No author.')
-    expect(message.author?.id).toBe('user-grace')
+    expect(message.author).toBeNull()
     expect(message.authorRecord?.name).toBe('Grace Hopper')
   })
 

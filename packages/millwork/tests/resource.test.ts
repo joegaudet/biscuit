@@ -48,7 +48,9 @@ function sharedBack(resource: JsonApiResource): SharedRecord {
   } = resource.attributes ?? {}
   const type = resource.type.replace('biscuit-', '')
   const hasTitle = type === 'work-item' || type === 'thread'
-  return { type, ...rest, ...(hasTitle && title !== undefined ? { title } : {}) } as SharedRecord
+  // `null` is an absent optional field.
+  const present = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== null))
+  return { type, ...present, ...(hasTitle && title !== undefined ? { title } : {}) } as SharedRecord
 }
 
 describe('the shared resource', () => {

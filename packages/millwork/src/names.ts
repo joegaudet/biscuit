@@ -2,6 +2,7 @@
 // records of a request and the records of the live feed are the same records.
 import type { RecordRef, SharedType } from '@biscuit-ts/core'
 import {
+  SHARED_OPTIONAL_FIELDS,
   SHARED_RESOURCE_TYPES,
   TYPE_PREFIX,
   attributeName,
@@ -10,7 +11,7 @@ import {
   sharedResourceType,
 } from '@biscuit-ts/dovetail/names'
 
-export { SHARED_RESOURCE_TYPES, TYPE_PREFIX, attributeName, dasherize }
+export { SHARED_OPTIONAL_FIELDS, SHARED_RESOURCE_TYPES, TYPE_PREFIX, attributeName, dasherize }
 
 /** Each shared type of Biscuit. */
 export const SHARED_TYPES: readonly SharedType[] = [

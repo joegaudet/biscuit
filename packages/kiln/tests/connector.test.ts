@@ -620,7 +620,8 @@ describe('sync', () => {
     expect(JSON.parse(failed.nextPoll!).ids).toHaveLength(2)
 
     const file = latticeLinks()
-    delete file.items[`${PRD}#WI-7`]
+    const items: Record<string, unknown> = file.items
+    delete items[`${PRD}#WI-7`]
     world.files = { 'joegaudet/ember-lattice': { 'docs/links.json': JSON.stringify(file) } }
     const next = await links.pull(h.context(), failed.nextPoll)
     expect(next.changes.map(change => change.op)).toEqual(['upsert', 'delete'])

@@ -15,6 +15,7 @@ import type {
 } from '@biscuit-ts/core'
 import {
   LINK_TYPE,
+  SHARED_OPTIONAL_FIELDS,
   SHARED_TYPES,
   attributeName,
   nativeIdentifier,
@@ -198,8 +199,11 @@ export function sharedResource(
   const { shared } = record
   if (!shared) return undefined
   const { type, ...fields } = shared
+  // An absent optional field is `null`, as in the live feed: a merge then clears the old value.
+  const absent = Object.fromEntries(SHARED_OPTIONAL_FIELDS[type].map(name => [name, null]))
   const attributes: Record<string, Json> = {
     ...common(record),
+    ...absent,
     ...(JSON.parse(JSON.stringify(fields)) as Record<string, Json>),
     connector: record.connector,
     nativeType: record.type,
