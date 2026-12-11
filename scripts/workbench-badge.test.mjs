@@ -1,0 +1,35 @@
+// The landing page links back to the Ember Workbench page, which lists all of Joe's Ember tools.
+// Run with `node --test scripts/*.test.mjs`.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { describe, it } from 'node:test'
+
+const html = readFileSync(new URL('../docs/site/index.html', import.meta.url), 'utf8')
+const footer = html.match(/<footer[\s\S]*?<\/footer>/)?.[0] ?? ''
+const top = html.slice(0, html.indexOf('<main'))
+
+describe('docs/site Ember Workbench badge', () => {
+  // Biscuit is not in family.json yet, so the kit writes "More from". When the family has the
+  // tool (docs/site/README.md), set the slug in workbench-footer.json: the text becomes "Part of".
+  it('links the footer to the Workbench page with an absolute URL', () => {
+    assert.match(
+      footer,
+      /<a href="https:\/\/ember-workbench\.dev\/"[\s\S]*?(Part of|More from) Ember Workbench<\/a/,
+    )
+  })
+
+  it('shows the Workbench logo as decoration only', () => {
+    assert.match(footer, /<img\s+src="https:\/\/ember-workbench\.dev\/images\/logo\.svg"\s+alt=""/)
+  })
+
+  it('shows the gem one time above the content: in the bar', () => {
+    assert.equal(top.match(/logo\.svg/g)?.length, 1)
+  })
+})
+
+describe('docs/site claims', () => {
+  it('has no npm badge and no live demo before they exist', () => {
+    assert.doesNotMatch(html, /img\.shields\.io|badge\.fury\.io/)
+    assert.match(html, /<section id="demo"[^>]*\bhidden\b/)
+  })
+})
