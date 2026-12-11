@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MAX_QUERY_LIMIT,
   inputIssues,
   memoryStore,
   validateInput,
@@ -63,10 +64,8 @@ describe('memoryStore: connections', () => {
     expect(one.createdAt).toBe(one.updatedAt)
     expect(await store.getConnection('t1', one.id)).toEqual(one)
     expect(await store.getConnection('t2', one.id)).toBeUndefined()
-    expect(await store.getConnection('', one.id)).toBeUndefined()
     expect((await store.listConnections('t1')).length).toBe(3)
     expect(await store.listConnections('t1', { connector: 'acme', userId: 'alice' })).toEqual([two])
-    expect(await store.listConnections('')).toEqual([])
     expect((await store.findConnections('acme', 'team-1')).map(c => c.tenant).sort()).toEqual([
       't1',
       't2',
@@ -121,12 +120,10 @@ describe('memoryStore: records and query', () => {
     })
     expect(await store.getRecord('t1', ref('1'))).toBeUndefined()
     expect(await store.getRecord('t2', ref('4'))).toBeUndefined()
-    expect(await store.getRecord('', ref('4'))).toBeUndefined()
   })
 
-  it('returns no rows with no tenant, and only the rows of the tenant', async () => {
+  it('returns only the rows of the tenant', async () => {
     const { ids } = await seeded()
-    expect(await ids({}, {}, '')).toEqual([])
     expect(await ids({}, {}, 't2')).toEqual(['9'])
     expect((await ids({})).sort()).toEqual(['1', '2', '3', 'u1'])
   })
@@ -150,7 +147,12 @@ describe('memoryStore: records and query', () => {
     const { ids } = await seeded()
     expect(await ids({ where: { state: 'open' } })).toEqual(['3', '1'])
     expect(await ids({ where: { 'author.login': 'bob' } })).toEqual(['2'])
-    expect(await ids({ where: { labels: 'p1' } })).toEqual(['1'])
+    // Strict equality: a scalar does not match a list that holds it.
+    expect(await ids({ where: { labels: 'p1' } })).toEqual([])
+    expect(await ids({ where: { labels: ['bug', 'p1'] } })).toEqual(['1'])
+    expect(await ids({ where: { labels: ['p1', 'bug'] } })).toEqual([])
+    expect(await ids({ where: { author: { login: 'bob' } } })).toEqual(['2'])
+    expect((await errorOf(ids({ where: { 'author..login': 'bob' } }))).code).toBe('INVALID_INPUT')
     expect(await ids({ where: { 'labels.0': 'bug' } })).toEqual(['3', '1'])
     expect(await ids({ where: { state: 'open', 'author.login': 'ann' } })).toEqual(['1'])
     expect(await ids({ where: { state: 'done' } })).toEqual([])
@@ -269,6 +271,212 @@ describe('memoryStore: sync state, deliveries, approvals', () => {
     })
     expect(updated).toMatchObject({ id: 'a1', tenant: 't1', state: 'approved' })
     expect(await store.listApprovals('t1', { state: 'pending' })).toEqual([])
+  })
+})
+
+describe('memoryStore: the contract it shares with the Postgres store', () => {
+  const link = (from: string, to: string) => ({
+    from: ref(from),
+    to: ref(to),
+    relation: 'mentions',
+    source: 'key',
+  })
+
+  it('throws on an empty tenant, in each method that takes one', async () => {
+    const { store, one } = await seeded()
+    const approval: Approval = {
+      id: 'a0',
+      tenant: '',
+      action: 'acme.messages.post',
+      input: {},
+      connectionId: one.id,
+      caller: { tenant: '' },
+      risk: 'public',
+      state: 'pending',
+      createdAt: '2026-12-11T00:00:00.000Z',
+    }
+    const calls: (() => Promise<unknown>)[] = [
+      () => connect(store, { tenant: '' }),
+      () => store.getConnection('', one.id),
+      () => store.listConnections(''),
+      () => store.updateConnection('', one.id, { status: 'live' }),
+      () => store.removeConnection('', one.id),
+      () => store.applyChanges({ ...one, tenant: '' }, []),
+      () => store.getRecord('', ref('1')),
+      () => store.query('', {}, {}),
+      () => store.putLinks('', [link('1', '2')]),
+      () => store.clearLinks('', ref('1')),
+      () => store.links('', ref('1')),
+      () => store.createApproval(approval),
+      () => store.getApproval('', 'a0'),
+      () => store.listApprovals(''),
+      () => store.updateApproval('', 'a0', { state: 'approved' }),
+    ]
+    for (const call of calls) expect((await errorOf(call())).code).toBe('INVALID_INPUT')
+    expect(await store.getConnection('t1', one.id)).toBeDefined()
+  })
+
+  it('does not return an upsert that changes nothing', async () => {
+    const { store, one } = await seeded()
+    const record = issueRecord('7', {
+      updatedAt: '2026-12-05T00:00:00.000Z',
+      data: { id: '7', state: 'open', author: { login: 'ann' } },
+    })
+    expect(await store.applyChanges(one, [{ op: 'upsert', record }])).toEqual([ref('7')])
+    const before = await store.getRecord('t1', ref('7'))
+    // The keys of `data` in another order, and the same time in another form.
+    const same = {
+      ...record,
+      updatedAt: '2026-12-05T00:00:00Z',
+      data: { author: { login: 'ann' }, state: 'open', id: '7' },
+    }
+    expect(await store.applyChanges(one, [{ op: 'upsert', record: same }])).toEqual([])
+    expect(await store.getRecord('t1', ref('7'))).toEqual(before)
+    const changed = { ...record, data: { ...same.data, state: 'closed' } }
+    expect(await store.applyChanges(one, [{ op: 'upsert', record: changed }])).toEqual([ref('7')])
+  })
+
+  it('keeps one copy of a record for each connection, and reads the newest', async () => {
+    const { store, one, two, ids } = await seeded()
+    await store.applyChanges(one, [
+      { op: 'upsert', record: issueRecord('5', { title: 'From one' }) },
+    ])
+    await store.applyChanges(two, [
+      { op: 'upsert', record: issueRecord('5', { title: 'From two' }) },
+    ])
+    expect(await store.getRecord('t1', ref('5'))).toMatchObject({
+      title: 'From two',
+      connectionId: two.id,
+    })
+    expect(await ids({ ids: ['5'] })).toEqual(['5', '5'])
+    expect(await ids({ ids: ['5'] }, { connections: [one.id] })).toEqual(['5'])
+    await store.applyChanges(one, [{ op: 'upsert', record: issueRecord('5', { title: 'Newer' }) }])
+    expect((await store.getRecord('t1', ref('5')))?.connectionId).toBe(one.id)
+
+    // The links stay while one connection still holds the record.
+    await store.putLinks('t1', [link('5', '2'), link('2', '5')])
+    expect(await store.applyChanges(one, [{ op: 'delete', ref: ref('5') }])).toEqual([ref('5')])
+    expect(await store.getRecord('t1', ref('5'))).toMatchObject({ title: 'From two' })
+    expect(await store.links('t1', ref('5'))).toHaveLength(2)
+    await store.removeConnection('t1', two.id)
+    expect(await store.getRecord('t1', ref('5'))).toBeUndefined()
+    expect(await store.links('t1', ref('5'))).toEqual([])
+    expect(await store.links('t1', ref('2'))).toEqual([])
+  })
+
+  it('removes the links of a deleted record, in each direction', async () => {
+    const { store, one } = await seeded()
+    await store.putLinks('t1', [link('1', '2'), link('2', '1'), link('2', '3')])
+    await store.applyChanges(one, [{ op: 'delete', ref: ref('1') }])
+    expect(await store.links('t1', ref('1'))).toEqual([])
+    expect(await store.links('t1', ref('2'))).toEqual([link('2', '3')])
+  })
+
+  it('refuses a connection object that is not a connection of its tenant', async () => {
+    const { store, one } = await seeded()
+    const change = { op: 'upsert', record: issueRecord('8') } as const
+    expect((await errorOf(store.applyChanges({ ...one, tenant: 't2' }, [change]))).code).toBe(
+      'NOT_FOUND',
+    )
+    expect((await errorOf(store.applyChanges({ ...one, id: 'missing' }, [change]))).code).toBe(
+      'NOT_FOUND',
+    )
+    expect(await store.getRecord('t1', ref('8'))).toBeUndefined()
+    expect(await store.getRecord('t2', ref('8'))).toBeUndefined()
+  })
+
+  it('caps the limit at 500 and pages with a stable cursor', async () => {
+    const { store, one } = await seeded()
+    expect(MAX_QUERY_LIMIT).toBe(500)
+    const many = Array.from({ length: 520 }, (_, index) => ({
+      op: 'upsert' as const,
+      record: issueRecord(`n${index}`, { updatedAt: '2026-12-04T00:00:00.000Z' }),
+    }))
+    await store.applyChanges(one, many)
+    const capped = await store.query('t1', { type: 'issue', limit: 100_000 }, {})
+    expect(capped.records).toHaveLength(500)
+    const first = await store.query('t1', { type: 'issue', limit: 5 }, {})
+    // A record of the first page goes away. The second page starts where the first ended.
+    await store.applyChanges(one, [{ op: 'delete', ref: ref(first.records[0]!.id) }])
+    const second = await store.query('t1', { type: 'issue', limit: 5, cursor: first.cursor! }, {})
+    expect(second.records.map(record => record.id)).toEqual(
+      capped.records.slice(5, 10).map(record => record.id),
+    )
+    expect((await errorOf(store.query('t1', { cursor: 'x' }, {}))).code).toBe('INVALID_INPUT')
+    expect(
+      (await errorOf(store.query('t1', { order: 'updated-asc', cursor: first.cursor! }, {}))).code,
+    ).toBe('INVALID_INPUT')
+  })
+
+  it('changes the state of an approval only along the transition table', async () => {
+    let time = Date.parse('2026-12-11T00:00:00.000Z')
+    const store = memoryStore({ now: () => new Date((time += 1000)) })
+    let count = 0
+    const make = () =>
+      store.createApproval({
+        id: `a${++count}`,
+        tenant: 't1',
+        action: 'acme.messages.post',
+        input: { text: 'hi' },
+        connectionId: 'c1',
+        caller: { tenant: 't1' },
+        risk: 'public',
+        state: 'pending',
+        createdAt: '2026-12-11T00:00:00.000Z',
+      })
+    const to = async (id: string, state: Approval['state']) =>
+      (await errorOf(store.updateApproval('t1', id, { state }))).code
+
+    const approved = await make()
+    const first = await store.updateApproval('t1', approved.id, {
+      state: 'approved',
+      decidedBy: 'u1',
+    })
+    expect(first.decidedAt).toEqual(expect.any(String))
+    for (const state of ['approved', 'rejected', 'expired', 'pending'] as const) {
+      expect(await to(approved.id, state)).toBe('REFUSED')
+    }
+    // A patch with no state always applies.
+    expect(await store.updateApproval('t1', approved.id, { result: { ok: true } })).toMatchObject({
+      state: 'approved',
+      decidedBy: 'u1',
+      result: { ok: true },
+    })
+    const failed = await store.updateApproval('t1', approved.id, { state: 'failed', error: 'no' })
+    expect(failed).toMatchObject({ state: 'failed', decidedBy: 'u1', decidedAt: first.decidedAt })
+    expect(await to(approved.id, 'approved')).toBe('REFUSED')
+
+    const expired = await make()
+    const once = await store.updateApproval('t1', expired.id, { state: 'expired' })
+    // A second expire changes nothing.
+    expect(await store.updateApproval('t1', expired.id, { state: 'expired' })).toEqual(once)
+    expect(await to(expired.id, 'approved')).toBe('REFUSED')
+
+    const rejected = await make()
+    await store.updateApproval('t1', rejected.id, { state: 'rejected' })
+    expect(await to(rejected.id, 'failed')).toBe('REFUSED')
+    expect((await store.updateApproval('t1', (await make()).id, { state: 'failed' })).state).toBe(
+      'failed',
+    )
+    expect(await to((await make()).id, 'unknown' as never)).toBe('INVALID_INPUT')
+
+    // Of many approves at one time, one wins.
+    const raced = await make()
+    const results = await Promise.allSettled(
+      ['u1', 'u2', 'u3'].map(decidedBy =>
+        store.updateApproval('t1', raced.id, { state: 'approved', decidedBy }),
+      ),
+    )
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+  })
+
+  it('takes any connector string for a delivery claim, but not an empty one', async () => {
+    const store = memoryStore()
+    expect(await store.claimDelivery('biscuit.approval', 't1:a1')).toBe(true)
+    expect(await store.claimDelivery('biscuit.oauth-state', 'nonce')).toBe(true)
+    expect(await store.claimDelivery('biscuit.approval', 't1:a1')).toBe(false)
+    expect((await errorOf(store.claimDelivery('', 'd1'))).code).toBe('INVALID_INPUT')
+    expect((await errorOf(store.claimDelivery('acme', ''))).code).toBe('INVALID_INPUT')
   })
 })
 

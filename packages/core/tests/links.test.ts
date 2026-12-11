@@ -85,7 +85,7 @@ describe('linkRecords: mentions', () => {
   it('does nothing with no tenant', async () => {
     const store = memoryStore()
     await linkRecords({ store, connectors, tenant: '', records: [message('m1', 'ACME-1')] })
-    expect(await store.links('', { connector: 'chat', type: 'message', id: 'm1' })).toEqual([])
+    expect(await store.links('t1', { connector: 'chat', type: 'message', id: 'm1' })).toEqual([])
   })
 })
 

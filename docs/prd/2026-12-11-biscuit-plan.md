@@ -221,7 +221,7 @@ passes through `filterQuery`.
 **NFR-1** No token is in a log, an API response, a tool result or the browser.
 **NFR-2** A webhook event shows in the mirror in 10 seconds (proposed).
 **NFR-3** The worker obeys the rate limit of each service, and the status panel shows a wait.
-**NFR-4** A query that has no tenant ID returns no rows.
+**NFR-4** A query that has no tenant ID is refused with an error.
 **NFR-5** The web process runs as functions with no long-lived state.
 
 ## Security and permissions

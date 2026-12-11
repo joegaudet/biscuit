@@ -637,7 +637,30 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
   async function current(approval: Approval): Promise<Approval> {
     if (approval.state !== 'pending') return approval
     if (Date.parse(approval.createdAt) + approvalTtlMs > now().getTime()) return approval
-    return store.updateApproval(approval.tenant, approval.id, { state: 'expired' })
+    try {
+      return await store.updateApproval(approval.tenant, approval.id, { state: 'expired' })
+    } catch (error) {
+      // This read was stale: a decision won the race, and the store refused to expire a decided
+      // approval. The stored approval is the truth.
+      const fresh = await store.getApproval(approval.tenant, approval.id)
+      if (!fresh || fresh.tenant !== approval.tenant || fresh.state === 'pending') throw error
+      return fresh
+    }
+  }
+
+  /**
+   * Writes a decision. The store allows it only from `pending`. When another process decided
+   * first, the store throws: the caller gets `REFUSED`, not the error of the store.
+   */
+  async function decide(tenant: string, id: string, patch: Partial<Approval>): Promise<Approval> {
+    try {
+      return await store.updateApproval(tenant, id, patch)
+    } catch (error) {
+      const fresh = await store.getApproval(tenant, id).catch(() => undefined)
+      if (!fresh || fresh.tenant !== tenant || fresh.state === 'pending') throw error
+      mustBePending(fresh)
+      throw error
+    }
   }
 
   async function approvalOf(caller: Caller, id: string): Promise<Approval> {
@@ -691,7 +714,7 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
           decidedAt: now().toISOString(),
           ...(by.userId === undefined ? {} : { decidedBy: by.userId }),
         }
-        await store.updateApproval(tenant, id, { state: 'approved', ...decided })
+        await decide(tenant, id, { state: 'approved', ...decided })
 
         let secrets: string[] = []
         try {
@@ -729,7 +752,7 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
       if (approving.has(id) || !(await store.claimDelivery(APPROVAL_CLAIM, `${tenant}:${id}`))) {
         throw new BiscuitError('REFUSED', `Approval ${id} was decided already.`)
       }
-      return store.updateApproval(tenant, id, {
+      return decide(tenant, id, {
         state: 'rejected',
         decidedAt: now().toISOString(),
         ...(by.userId === undefined ? {} : { decidedBy: by.userId }),
@@ -1148,7 +1171,8 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
     }
     if (verified?.response) return verified.response
 
-    const deliveryId = spec.deliveryId?.(request)
+    // An empty id is no id: the store refuses it, and it cannot tell two deliveries apart.
+    const deliveryId = spec.deliveryId?.(request) || undefined
     if (deliveryId !== undefined && !(await store.claimDelivery(connector.id, deliveryId))) {
       return { status: 200, body: 'Duplicate delivery' }
     }

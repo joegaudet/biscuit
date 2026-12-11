@@ -365,6 +365,69 @@ describe('approvals', () => {
     expect(third.calls).toHaveLength(0)
   })
 
+  it('reads the decision again when an approve wins the race with an expiry', async () => {
+    const first = await pending({ approvalTtlSeconds: 60 })
+    const id = first.approval.id
+    const stale: Approval = (await first.store.getApproval('t1', id))!
+    await first.biscuit.approvals.approve(id, bob)
+    // A second process read "pending" before the approve. Now the approval looks too old.
+    let reads = 0
+    const slow = { ...first.store }
+    slow.getApproval = async (tenant, approvalId) =>
+      reads++ === 0 ? stale : first.store.getApproval(tenant, approvalId)
+    const second = setup({ store: slow, policy: ask, approvalTtlSeconds: 60 })
+    second.clock.time = first.clock.time + 61_000
+    // The store refuses approved → expired. The runtime reads again and does not fail.
+    expect(await second.biscuit.approvals.get(alice, id)).toMatchObject({
+      state: 'approved',
+      decidedBy: 'bob',
+    })
+    slow.listApprovals = async () => [stale]
+    expect((await second.biscuit.approvals.list(alice)).map(item => item.state)).toEqual([
+      'approved',
+    ])
+    expect((await first.store.getApproval('t1', id))?.state).toBe('approved')
+    expect(first.calls).toHaveLength(1)
+    expect(second.calls).toHaveLength(0)
+  })
+
+  it('does not hide another error of the store when an approval expires', async () => {
+    const first = await pending({ approvalTtlSeconds: 60 })
+    const broken = { ...first.store }
+    broken.updateApproval = async () => {
+      throw new Error('The database is down.')
+    }
+    const second = setup({ store: broken, policy: ask, approvalTtlSeconds: 60 })
+    second.clock.time = first.clock.time + 61_000
+    const error = await errorOf(second.biscuit.approvals.get(alice, first.approval.id))
+    expect(error.message).toBe('The database is down.')
+  })
+
+  it('refuses a decision that the store rejects, when the claim did not stop it', async () => {
+    const first = await pending()
+    const id = first.approval.id
+    const stale: Approval = (await first.store.getApproval('t1', id))!
+    await first.biscuit.approvals.approve(id, bob)
+    // A store with a lost claim, and one stale read: only the compare-and-set is left.
+    for (const decide of ['approve', 'reject'] as const) {
+      let reads = 0
+      const slow = { ...first.store }
+      slow.claimDelivery = async () => true
+      slow.getApproval = async (tenant, approvalId) =>
+        reads++ === 0 ? stale : first.store.getApproval(tenant, approvalId)
+      const second = setup({ store: slow, policy: ask })
+      const error = await errorOf(second.biscuit.approvals[decide](id, alice))
+      expect(error.code).toBe('REFUSED')
+      expect(error.message).toContain('is approved')
+      expect(second.calls).toHaveLength(0)
+    }
+    expect(await first.store.getApproval('t1', id)).toMatchObject({
+      state: 'approved',
+      decidedBy: 'bob',
+    })
+    expect(first.calls).toHaveLength(1)
+  })
+
   it('cannot run an expired approval', async () => {
     const { approval, calls, biscuit, clock } = await pending({ approvalTtlSeconds: 60 })
     clock.time += 61_000

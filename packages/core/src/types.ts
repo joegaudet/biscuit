@@ -485,7 +485,17 @@ export interface Query {
   /** A native type name, or a shared type with `shared: true`. */
   readonly type?: string
   readonly shared?: boolean
-  /** Equality filters on dot paths of `data` (or of the shared record with `shared: true`). */
+  /**
+   * Equality filters on dot paths of `data` (or of the shared record with `shared: true`).
+   * Each entry must match.
+   *
+   * - A scalar (string, number, boolean, `null`): the value at the path equals it. It does not
+   *   match a list that holds the value.
+   * - An array or an object: the value at the path equals it strictly. The order of a list
+   *   counts. The order of the keys of an object does not.
+   * - A part of a path that is a number is an index of a list: `labels.0`.
+   * - A path with an empty part (`a..b`) is an error.
+   */
   readonly where?: Readonly<Record<string, Json>>
   /** Full-text and semantic search. */
   readonly search?: string
@@ -498,11 +508,19 @@ export interface Query {
   readonly order?: 'updated-desc' | 'updated-asc' | 'relevance'
 }
 
-/** What the host app lets a caller see. `scopes: 'all'` means each scope of the connection. */
+/**
+ * What the host app lets a caller see. `scopes: 'all'` means each scope of the connection.
+ * `{}` shows each record of the tenant: the runtime passes it in development mode with no policy.
+ */
 export interface Visibility {
   /** Only these connections. `undefined`: each connection of the tenant. */
   readonly connections?: readonly string[]
-  /** Only records with one of these `scope` values, for each connector. */
+  /**
+   * Only records with one of these `scope` values, for each connector.
+   *
+   * Fail closed: when `scopes` is set, a connector that it does not name is hidden. `{}` hides
+   * each record. `undefined` puts no limit on the scopes.
+   */
   readonly scopes?: Readonly<Record<string, readonly string[] | 'all'>>
 }
 
@@ -571,8 +589,24 @@ export interface SyncState {
   readonly records: number
 }
 
+/**
+ * The storage contract. `@biscuit-ts/store` implements it for Postgres and `memoryStore` of this
+ * package implements it in memory. `storeConformance` of `@biscuit-ts/store/conformance` checks
+ * an implementation.
+ *
+ * Rules for each implementation:
+ *
+ * - **Tenant.** Each method that takes a tenant (or a value that holds one) throws when the
+ *   tenant is empty. It never returns an empty answer for it. A row of one tenant is never
+ *   visible to another tenant.
+ * - **Connection ids** are unique in the whole store, not only in a tenant. This is why the
+ *   methods that take only a `connectionId` need no tenant.
+ * - **Records** are unique by tenant, connection, connector, type and id. Two connections of a
+ *   tenant can hold the same record.
+ */
 export interface Store {
   // connections
+  /** Throws when the id exists already, in any tenant. */
   createConnection(
     connection: Omit<Connection, 'createdAt' | 'updatedAt'>,
     credentials: Credentials,
@@ -594,8 +628,21 @@ export interface Store {
   setCredentials(connectionId: string, credentials: Credentials): Promise<void>
 
   // mirror
+  /**
+   * Writes the changes as the records of this connection. Returns the refs that changed: an
+   * upsert with the same content is not a change, and a delete of an unknown record is not one.
+   * Ignores `refetch`. A delete also removes the links from and to the record, when no other
+   * connection of the tenant holds it. Throws when the store has no connection with this id in
+   * `connection.tenant`.
+   */
   applyChanges(connection: Connection, changes: readonly Change[]): Promise<readonly RecordRef[]>
+  /** The newest live copy of the record, of any connection of the tenant. */
   getRecord(tenant: string, ref: RecordRef): Promise<StoredRecord | undefined>
+  /**
+   * Returns one row for each copy of a record that the visibility shows. See `Query.where` for
+   * the filter rules and `Visibility.scopes` for the fail-closed rule. The limit is 50 by
+   * default and 500 at most.
+   */
   query(tenant: string, query: Query, visibility: Visibility): Promise<QueryPage>
   putLinks(tenant: string, links: readonly Link[]): Promise<void>
   /** Removes the links that one source made from a record, before the link pass writes new ones. */
@@ -606,7 +653,12 @@ export interface Store {
   getSyncState(connectionId: string, resource: string): Promise<SyncState | undefined>
   setSyncState(state: SyncState): Promise<void>
   listSyncStates(connectionId: string): Promise<readonly SyncState[]>
-  /** `true` the first time it sees the delivery id. */
+  /**
+   * `true` the first time it sees the delivery id. Atomic: of two claims at one time, one wins.
+   *
+   * `connector` is any string that is not empty. Do not check it against the connector list:
+   * the runtime also claims with `biscuit.approval` and `biscuit.oauth-state`.
+   */
   claimDelivery(connector: string, deliveryId: string): Promise<boolean>
   /**
    * Optional: forgets a claimed delivery id, so the service can send it again. The runtime calls
@@ -621,6 +673,22 @@ export interface Store {
     tenant: string,
     filter?: { state?: Approval['state'] },
   ): Promise<readonly Approval[]>
+  /**
+   * Changes an approval. Throws when the tenant has no such approval.
+   *
+   * A patch with `state` is a compare-and-set. It applies only from a state that allows it:
+   *
+   * | To                                           | From                  |
+   * | -------------------------------------------- | --------------------- |
+   * | `approved`, `rejected`, `expired`, `failed`  | `pending`             |
+   * | `failed`                                     | `approved`            |
+   *
+   * - A second `expired` on an expired approval changes nothing and returns the approval.
+   * - Each other change of state throws. Of two approves at one time, one wins and one throws.
+   * - A patch with no `state` (for example `{ result }`) always applies.
+   * - Only `state`, `decidedAt`, `decidedBy`, `reason`, `result` and `error` change. The id, the
+   *   tenant, the action, the input and the caller never change.
+   */
   updateApproval(tenant: string, id: string, patch: Partial<Approval>): Promise<Approval>
 }
 

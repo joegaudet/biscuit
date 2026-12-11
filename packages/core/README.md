@@ -477,6 +477,8 @@ interface BiscuitApprovals {
   `error` (the message, with the tokens removed, 500 characters at most).
 - A pending approval older than `approvalTtlSeconds` is `expired`. It cannot run: `approve`
   and `reject` throw `REFUSED`. `list` and `get` store the `expired` state when they see it.
+- The store allows a change of state only from the right state. When a decision wins a race
+  with an expiry, `list` and `get` return the decision. A second decision throws `REFUSED`.
 - `reject` sets `state: 'rejected'`. The `reason` of the person goes in `error`.
 - `decidedBy` is `by.userId`. `decidedAt` is the time of the decision.
 
@@ -753,18 +755,34 @@ await linkRecords({
 ```ts
 function memoryStore(options?: { now?: () => Date }): Store
 const DEFAULT_QUERY_LIMIT = 50
-const MAX_QUERY_LIMIT = 200
+const MAX_QUERY_LIMIT = 500
 ```
 
 A complete `Store` in memory, for tests and development. It keeps nothing after the process
 ends and encrypts nothing. Each value is copied on the way in and on the way out.
 
-- A record is unique by tenant, connector, type and id.
+It follows the same contract as the Postgres store of `@biscuit-ts/store`. Both run the same
+conformance suite (`storeConformance` of `@biscuit-ts/store/conformance`), and the memory store
+skips no check.
+
+- A record is unique by tenant, connection, connector, type and id. Two accounts of one service
+  in one tenant each keep their own copy. `getRecord` returns the newest copy.
 - `applyChanges` removes a record for a `delete` change and for an upsert with
   `deleted: true`. It ignores `refetch`. It returns the refs that changed.
+- An upsert with the same content is not a change. The order of the keys of `data` does not
+  count.
+- A delete also removes the links from and to the record, when no other connection of the
+  tenant holds it.
+- `applyChanges` throws `NOT_FOUND` when the store has no such connection in that tenant.
 - `removeConnection` also removes the credentials, the sync states and the records of the
-  connection.
-- An empty tenant gives no rows.
+  connection, and the links of records that only it held.
+- Each method throws `INVALID_INPUT` on an empty tenant. It never returns an empty answer.
+- `updateApproval` follows the transition table of the `Store` contract. A change of state
+  that the table does not allow throws `REFUSED`.
+- `claimDelivery` throws `INVALID_INPUT` on an empty connector or an empty id.
+
+Two things differ from the Postgres store on purpose. Search is a substring match with no
+stemming. There is no semantic search.
 
 `query` supports:
 
@@ -772,14 +790,14 @@ ends and encrypts nothing. Each value is copied on the way in and on the way out
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `connectors`      | Only these connector ids.                                                                                                  |
 | `type`            | The native type. With `shared: true`, the shared type.                                                                     |
-| `shared`          | With no `type`: each record that has a shared record.                                                                      |
-| `where`           | Equality on dot paths of `data` (of `shared` with `shared: true`). A list value matches when it holds the value.           |
+| `shared`          | `type` and `where` read the shared record, not the native one.                                                             |
+| `where`           | Strict equality at dot paths of `data` (of `shared` with `shared: true`). A number in a path is an index of a list.        |
 | `ids`             | Only these record ids.                                                                                                     |
 | `linkedTo`        | Only records with a link to or from that ref.                                                                              |
 | `updatedSince`    | `updatedAt` (else `syncedAt`) at or after this time.                                                                       |
 | `search`          | Each word must be in the title or the text. Case is ignored. `score` counts the matches. A title match counts three times. |
 | `order`           | Default `updated-desc`. With `search`, default `relevance`.                                                                |
-| `limit`, `cursor` | Default 50, 200 at most. The cursor is opaque.                                                                             |
+| `limit`, `cursor` | Default 50, 500 at most. The cursor is opaque. It belongs to one `order`.                                                  |
 
 Visibility: `connections` limits to those connection ids. With `scopes`, a connector with no
 entry is hidden. `'all'` shows each record of the connector. A list shows the records whose
@@ -834,4 +852,10 @@ The runtime relies on these points:
 - `links` must work for a ref that is not a record (the `person-key` index).
 - `query` must apply the `Visibility` and return only rows of the tenant.
 - `releaseDelivery` is optional. With it, a webhook that failed can be sent again.
-- `getApproval`, `updateApproval`, `getConnection` must return nothing for another tenant.
+- `getApproval` and `getConnection` must return nothing for another tenant. `updateApproval`
+  must throw.
+- Each method that takes a tenant must throw on an empty tenant.
+- `updateApproval` must be a compare-and-set on the state. The `Store` interface has the
+  table. The runtime relies on the throw: of two decisions at one time, one must fail.
+- `Visibility.scopes` is fail closed: a connector that it does not name is hidden.
+- Run `storeConformance` of `@biscuit-ts/store/conformance` against your store.
