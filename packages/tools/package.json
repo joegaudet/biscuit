@@ -46,5 +46,11 @@
   "dependencies": {
     "@sindresorhus/is": "^8.1.0",
     "@biscuit-ts/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "openai": "^7.72.0",
+    "ai": "^7.1.4",
+    "@biscuit-ts/codegen": "workspace:^"
   }
 }
