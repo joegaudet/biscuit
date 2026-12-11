@@ -24,10 +24,32 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./express": {
+      "types": "./dist/express.d.ts",
+      "default": "./dist/express.js"
+    },
+    "./hono": {
+      "types": "./dist/hono.d.ts",
+      "default": "./dist/hono.js"
+    },
+    "./fastify": {
+      "types": "./dist/fastify.d.ts",
+      "default": "./dist/fastify.js"
+    },
+    "./openapi.json": "./openapi.json",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "openapi.json",
     "CHANGELOG.md",
     "README.md",
     "LICENSE"
@@ -46,5 +68,39 @@
   "dependencies": {
     "@sindresorhus/is": "^8.1.0",
     "@biscuit-ts/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "@biscuit-ts/mcp": "workspace:^",
+    "@till-ts/node": "^0.1.0",
+    "express": "^4.17.0 || ^5.0.0",
+    "fastify": "^4.0.0 || ^5.0.0",
+    "hono": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@biscuit-ts/mcp": {
+      "optional": true
+    },
+    "@till-ts/node": {
+      "optional": true
+    },
+    "express": {
+      "optional": true
+    },
+    "fastify": {
+      "optional": true
+    },
+    "hono": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@biscuit-ts/mcp": "workspace:^",
+    "@cfworker/json-schema": "^4.1.8",
+    "@hono/node-server": "^1.13.0",
+    "@types/express": "^5.0.0",
+    "express": "^5.1.0",
+    "express4": "npm:express@^4.21.2",
+    "fastify": "^5.2.0",
+    "hono": "^4.6.0"
   }
 }

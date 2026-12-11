@@ -1,0 +1,1261 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Biscuit server",
+    "version": "0.0.0",
+    "description": "The web process of Biscuit. The host app decides how a caller proves who it is: its `authenticate` hook reads each request. Errors are RFC 9457 problems.",
+    "license": { "name": "MIT", "identifier": "MIT" }
+  },
+  "servers": [{ "url": "/biscuit" }],
+  "tags": [
+    { "name": "meta" },
+    { "name": "connectors" },
+    { "name": "actions" },
+    { "name": "records" },
+    { "name": "approvals" },
+    { "name": "connections" },
+    { "name": "webhooks" }
+  ],
+  "security": [{ "hostApp": [] }],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "tags": ["meta"],
+        "summary": "Check that the server answers",
+        "security": [],
+        "x-biscuit-auth": "none",
+        "responses": {
+          "200": {
+            "description": "The server answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status"],
+                  "properties": { "status": { "const": "ok" } }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "openapi",
+        "tags": ["meta"],
+        "summary": "Get this document",
+        "security": [],
+        "x-biscuit-auth": "none",
+        "responses": {
+          "200": {
+            "description": "The OpenAPI document.",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/connectors": {
+      "get": {
+        "operationId": "listConnectors",
+        "tags": ["connectors"],
+        "summary": "List the connectors",
+        "x-biscuit-auth": "caller",
+        "responses": {
+          "200": {
+            "description": "The connectors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["connectors"],
+                  "properties": {
+                    "connectors": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ConnectorSummary" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/actions": {
+      "get": {
+        "operationId": "listActions",
+        "tags": ["actions"],
+        "summary": "List the actions, one page at a time",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "connector",
+            "in": "query",
+            "required": false,
+            "description": "Only actions of this connector.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "risk",
+            "in": "query",
+            "required": false,
+            "description": "Only this risk.",
+            "schema": { "enum": ["read", "write", "destructive", "public"] }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "description": "Words. Each must be in the name, the title or the description.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "The page size. Default 50, 200 at most.",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The `cursor` of the page before.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of actions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["actions", "total"],
+                  "properties": {
+                    "actions": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ActionMeta" }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "The number of actions that match."
+                    },
+                    "cursor": {
+                      "type": "string",
+                      "description": "Pass it to get the next page. Absent on the last page."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/actions/{name}": {
+      "get": {
+        "operationId": "getAction",
+        "tags": ["actions"],
+        "summary": "Get one action",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The action name, for example `github.issues.create`.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["action"],
+                  "properties": { "action": { "$ref": "#/components/schemas/ActionMeta" } }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/actions/{name}/run": {
+      "post": {
+        "operationId": "runAction",
+        "tags": ["actions"],
+        "summary": "Run an action",
+        "description": "The policy of the host app decides each write. The answer is 202 when a person must approve.",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The action name.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "input": { "description": "The input of the action. Default: `{}`." },
+                  "connectionId": { "type": "string", "description": "The connection to use." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The action ran. `status` is `done`.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunResult" } }
+            }
+          },
+          "202": {
+            "description": "An approval is pending. Nothing ran.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunResult" } }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/query": {
+      "post": {
+        "operationId": "query",
+        "tags": ["records"],
+        "summary": "Query the mirror",
+        "x-biscuit-auth": "caller",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "connectors": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Limit to these connectors."
+                  },
+                  "type": {
+                    "type": "string",
+                    "description": "A native type, or a shared type with `shared: true`."
+                  },
+                  "shared": { "type": "boolean" },
+                  "where": {
+                    "type": "object",
+                    "description": "Equality filters on dot paths of `data`.",
+                    "additionalProperties": true
+                  },
+                  "search": { "type": "string" },
+                  "ids": { "type": "array", "items": { "type": "string" } },
+                  "linkedTo": {
+                    "type": "object",
+                    "required": ["connector", "type", "id"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "connector": { "type": "string" },
+                      "type": { "type": "string" },
+                      "id": { "type": "string" }
+                    }
+                  },
+                  "updatedSince": { "type": "string", "description": "An ISO 8601 time." },
+                  "limit": { "type": "integer", "minimum": 1 },
+                  "cursor": { "type": "string" },
+                  "order": { "enum": ["updated-desc", "updated-asc", "relevance"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One page of records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["records"],
+                  "properties": {
+                    "records": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/StoredRecord" }
+                    },
+                    "cursor": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/records/{connector}/{type}/{id}": {
+      "get": {
+        "operationId": "getRecord",
+        "tags": ["records"],
+        "summary": "Get one record",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "connector",
+            "in": "path",
+            "required": true,
+            "description": "A connector id, for example `github`.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "description": "The native type, for example `pull_request`.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The id of the record in the service.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["record"],
+                  "properties": { "record": { "$ref": "#/components/schemas/StoredRecord" } }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/records/{connector}/{type}/{id}/links": {
+      "get": {
+        "operationId": "getRecordLinks",
+        "tags": ["records"],
+        "summary": "Get the links of one record",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "connector",
+            "in": "path",
+            "required": true,
+            "description": "A connector id, for example `github`.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "description": "The native type, for example `pull_request`.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The id of the record in the service.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["links"],
+                  "properties": {
+                    "links": { "type": "array", "items": { "$ref": "#/components/schemas/Link" } }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/approvals": {
+      "get": {
+        "operationId": "listApprovals",
+        "tags": ["approvals"],
+        "summary": "List the approvals that the caller can see",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "description": "Only this state.",
+            "schema": { "enum": ["pending", "approved", "rejected", "expired", "failed"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The approvals.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["approvals"],
+                  "properties": {
+                    "approvals": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Approval" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/approvals/{id}": {
+      "get": {
+        "operationId": "getApproval",
+        "tags": ["approvals"],
+        "summary": "Get one approval",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The approval id.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The approval.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["approval"],
+                  "properties": { "approval": { "$ref": "#/components/schemas/Approval" } }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/approvals/{id}/approve": {
+      "post": {
+        "operationId": "approveApproval",
+        "tags": ["approvals"],
+        "summary": "Approve, and run the stored action one time",
+        "description": "The answer is 403 when the host app has no `canApprove` hook.",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The approval id.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The approval, with `state` `approved` or `failed`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["approval"],
+                  "properties": { "approval": { "$ref": "#/components/schemas/Approval" } }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/approvals/{id}/reject": {
+      "post": {
+        "operationId": "rejectApproval",
+        "tags": ["approvals"],
+        "summary": "Reject an approval",
+        "description": "The answer is 403 when the host app has no `canApprove` hook.",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The approval id.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "reason": { "type": "string", "maxLength": 2000 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rejected approval.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["approval"],
+                  "properties": { "approval": { "$ref": "#/components/schemas/Approval" } }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/connections": {
+      "get": {
+        "operationId": "listConnections",
+        "tags": ["connections"],
+        "summary": "List the connections of the tenant",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "connector",
+            "in": "query",
+            "required": false,
+            "description": "Only this connector.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connections.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["connections"],
+                  "properties": {
+                    "connections": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Connection" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/connections/{id}": {
+      "get": {
+        "operationId": "getConnection",
+        "tags": ["connections"],
+        "summary": "Get one connection and its sync status",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The connection id.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["connection", "sync"],
+                  "properties": {
+                    "connection": { "$ref": "#/components/schemas/Connection" },
+                    "sync": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/SyncState" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeConnection",
+        "tags": ["connections"],
+        "summary": "Remove a connection",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The connection id.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Removed." },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/connections/{connector}/start": {
+      "post": {
+        "operationId": "startConnection",
+        "tags": ["connections"],
+        "summary": "Start the OAuth or install flow",
+        "description": "The answer sets a cookie that binds the flow to this browser.",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "connector",
+            "in": "path",
+            "required": true,
+            "description": "A connector id, for example `github`.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "kind": { "enum": ["user", "install"] } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The URL of the service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["url"],
+                  "properties": {
+                    "url": { "type": "string", "description": "Send the browser to this URL." }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/connections/{connector}/callback": {
+      "get": {
+        "operationId": "completeConnection",
+        "tags": ["connections"],
+        "summary": "The OAuth redirect URL. The service sends the browser here",
+        "description": "With `afterConnect`, the answer is a redirect with `connection`, or with `error`. Else the answer is JSON.",
+        "security": [],
+        "x-biscuit-auth": "session",
+        "parameters": [
+          {
+            "name": "connector",
+            "in": "path",
+            "required": true,
+            "description": "A connector id, for example `github`.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "description": "The `state` of the flow.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "description": "The authorization code.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "description": "Set when the person said no.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connection (no `afterConnect`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["connection"],
+                  "properties": { "connection": { "$ref": "#/components/schemas/Connection" } }
+                }
+              }
+            }
+          },
+          "303": { "description": "A redirect to `afterConnect`." },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/connections/{connector}/token": {
+      "post": {
+        "operationId": "createConnectionWithToken",
+        "tags": ["connections"],
+        "summary": "Connect with a pasted token",
+        "x-biscuit-auth": "caller",
+        "parameters": [
+          {
+            "name": "connector",
+            "in": "path",
+            "required": true,
+            "description": "A connector id, for example `github`.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["token"],
+                "additionalProperties": false,
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The token or API key. Write only."
+                  },
+                  "kind": { "enum": ["user", "install"] },
+                  "extra": {
+                    "type": "object",
+                    "description": "Other secret values of the connection. Write only.",
+                    "additionalProperties": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["connection"],
+                  "properties": { "connection": { "$ref": "#/components/schemas/Connection" } }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem. `code` says which one.",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/{connector}": {
+      "post": {
+        "operationId": "receiveWebhook",
+        "tags": ["webhooks"],
+        "summary": "Receive a webhook of a service",
+        "description": "The connector checks the signature over the exact bytes of the body. The answer is text.",
+        "security": [],
+        "x-biscuit-auth": "signature",
+        "parameters": [
+          {
+            "name": "connector",
+            "in": "path",
+            "required": true,
+            "description": "A connector id, for example `github`.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "*/*": { "schema": { "type": "string", "description": "The exact bytes." } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted, ignored or a duplicate.",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "401": {
+            "description": "The signature is not valid.",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "hostApp": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A placeholder. The host app picks the scheme: a session cookie, a bearer token or a key."
+      }
+    },
+    "schemas": {
+      "ActionMeta": {
+        "type": "object",
+        "required": ["name", "connector", "title", "description", "risk", "input"],
+        "properties": {
+          "name": { "type": "string", "description": "`<connector>.<group>.<verb>`." },
+          "connector": { "type": "string" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "risk": { "enum": ["read", "write", "destructive", "public"] },
+          "input": { "type": "object", "description": "The JSON Schema of the input." },
+          "output": { "type": "object", "description": "The JSON Schema of the output." },
+          "identities": { "type": "array", "items": { "enum": ["user", "install"] } },
+          "scopes": { "type": "array", "items": { "type": "string" } },
+          "generated": { "type": "boolean" },
+          "operation": { "type": "string" },
+          "deprecated": { "type": "boolean" }
+        }
+      },
+      "Approval": {
+        "type": "object",
+        "required": [
+          "id",
+          "tenant",
+          "action",
+          "connectionId",
+          "caller",
+          "risk",
+          "state",
+          "createdAt"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "tenant": { "type": "string" },
+          "action": { "type": "string" },
+          "input": {},
+          "connectionId": { "type": "string" },
+          "caller": { "$ref": "#/components/schemas/Caller" },
+          "risk": { "enum": ["read", "write", "destructive", "public"] },
+          "reason": { "type": "string" },
+          "state": { "enum": ["pending", "approved", "rejected", "expired", "failed"] },
+          "createdAt": { "type": "string", "description": "An ISO 8601 time." },
+          "decidedAt": { "type": "string", "description": "An ISO 8601 time." },
+          "decidedBy": { "type": "string" },
+          "result": {},
+          "error": { "type": "string" }
+        }
+      },
+      "Caller": {
+        "type": "object",
+        "required": ["tenant"],
+        "properties": {
+          "tenant": { "type": "string" },
+          "userId": { "type": "string" },
+          "agent": { "type": "string" },
+          "claims": { "type": "object" }
+        }
+      },
+      "Connection": {
+        "type": "object",
+        "description": "One grant to one service. It never holds a token.",
+        "required": [
+          "id",
+          "tenant",
+          "connector",
+          "kind",
+          "account",
+          "status",
+          "scopes",
+          "meta",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "tenant": { "type": "string" },
+          "connector": { "type": "string" },
+          "kind": { "enum": ["user", "install"] },
+          "userId": { "type": "string" },
+          "account": { "type": "string" },
+          "accountLabel": { "type": "string" },
+          "status": {
+            "enum": ["connecting", "backfill", "live", "degraded", "needs-reauth", "removed"]
+          },
+          "scopes": { "type": "array", "items": { "type": "string" } },
+          "meta": { "type": "object" },
+          "createdAt": { "type": "string", "description": "An ISO 8601 time." },
+          "updatedAt": { "type": "string", "description": "An ISO 8601 time." }
+        }
+      },
+      "ConnectorSummary": {
+        "type": "object",
+        "required": ["id", "name", "auth", "actions", "risks", "types", "connections", "webhooks"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "auth": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["index", "type", "kind", "flow"],
+              "properties": {
+                "index": { "type": "integer" },
+                "type": { "enum": ["oauth2", "token", "custom"] },
+                "kind": { "enum": ["user", "install"] },
+                "label": { "type": "string" },
+                "flow": {
+                  "enum": ["redirect", "token", "none"],
+                  "description": "`redirect`: use `start`. `token`: use `token`."
+                }
+              }
+            }
+          },
+          "actions": { "type": "integer", "description": "The number of actions." },
+          "risks": {
+            "type": "object",
+            "description": "The number of actions for each risk.",
+            "required": ["read", "write", "destructive", "public"],
+            "properties": {
+              "read": { "type": "integer" },
+              "write": { "type": "integer" },
+              "destructive": { "type": "integer" },
+              "public": { "type": "integer" }
+            }
+          },
+          "types": { "type": "integer", "description": "The number of native types." },
+          "connections": {
+            "type": "integer",
+            "description": "The connections of the tenant of the caller."
+          },
+          "webhooks": { "type": "boolean" },
+          "webhookUrl": { "type": "string", "description": "Give this URL to the service." },
+          "callbackUrl": { "type": "string", "description": "The OAuth redirect URL to register." }
+        }
+      },
+      "Link": {
+        "type": "object",
+        "required": ["from", "to", "relation", "source"],
+        "properties": {
+          "from": { "$ref": "#/components/schemas/RecordRef" },
+          "to": { "$ref": "#/components/schemas/RecordRef" },
+          "relation": { "type": "string" },
+          "source": { "type": "string" }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "An RFC 9457 problem.",
+        "required": ["type", "title", "status", "code"],
+        "properties": {
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" },
+          "code": {
+            "type": "string",
+            "description": "A `BiscuitError` code, or a code of the server such as `UNAUTHENTICATED`."
+          },
+          "errors": {
+            "type": "array",
+            "description": "The issues of an invalid input.",
+            "items": {
+              "type": "object",
+              "required": ["path", "message"],
+              "properties": { "path": { "type": "string" }, "message": { "type": "string" } }
+            }
+          },
+          "upstreamStatus": { "type": "integer", "description": "The HTTP status of the service." },
+          "rateLimit": { "$ref": "#/components/schemas/RateLimit" }
+        }
+      },
+      "Query": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Limit to these connectors."
+          },
+          "type": {
+            "type": "string",
+            "description": "A native type, or a shared type with `shared: true`."
+          },
+          "shared": { "type": "boolean" },
+          "where": {
+            "type": "object",
+            "description": "Equality filters on dot paths of `data`.",
+            "additionalProperties": true
+          },
+          "search": { "type": "string" },
+          "ids": { "type": "array", "items": { "type": "string" } },
+          "linkedTo": {
+            "type": "object",
+            "required": ["connector", "type", "id"],
+            "additionalProperties": false,
+            "properties": {
+              "connector": { "type": "string" },
+              "type": { "type": "string" },
+              "id": { "type": "string" }
+            }
+          },
+          "updatedSince": { "type": "string", "description": "An ISO 8601 time." },
+          "limit": { "type": "integer", "minimum": 1 },
+          "cursor": { "type": "string" },
+          "order": { "enum": ["updated-desc", "updated-asc", "relevance"] }
+        }
+      },
+      "RateLimit": {
+        "type": "object",
+        "properties": {
+          "limit": { "type": "number" },
+          "remaining": { "type": "number" },
+          "resetAt": { "type": "string", "description": "An ISO 8601 time." }
+        }
+      },
+      "RecordRef": {
+        "type": "object",
+        "required": ["connector", "type", "id"],
+        "additionalProperties": false,
+        "properties": {
+          "connector": { "type": "string" },
+          "type": { "type": "string" },
+          "id": { "type": "string" }
+        }
+      },
+      "RunResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["status"],
+            "properties": {
+              "status": { "const": "done" },
+              "output": {},
+              "rateLimit": { "$ref": "#/components/schemas/RateLimit" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["status", "approval"],
+            "properties": {
+              "status": { "const": "pending" },
+              "approval": { "$ref": "#/components/schemas/Approval" }
+            }
+          }
+        ]
+      },
+      "StoredRecord": {
+        "type": "object",
+        "required": ["connector", "type", "id", "data", "tenant", "connectionId", "syncedAt"],
+        "properties": {
+          "connector": { "type": "string" },
+          "type": { "type": "string" },
+          "id": { "type": "string" },
+          "data": { "description": "The record in the shape of the service." },
+          "url": { "type": "string" },
+          "text": { "type": "string" },
+          "title": { "type": "string" },
+          "updatedAt": { "type": "string", "description": "An ISO 8601 time." },
+          "deleted": { "type": "boolean" },
+          "shared": {
+            "type": "object",
+            "description": "The shared record: person, message, thread, work-item or repo.",
+            "required": ["type"],
+            "properties": {
+              "type": { "enum": ["person", "message", "thread", "work-item", "repo"] }
+            }
+          },
+          "scope": { "type": "string" },
+          "tenant": { "type": "string" },
+          "connectionId": { "type": "string" },
+          "syncedAt": { "type": "string", "description": "An ISO 8601 time." },
+          "score": { "type": "number" }
+        }
+      },
+      "SyncState": {
+        "type": "object",
+        "description": "The state of one sync resource. The cursor is not in the response.",
+        "required": ["connectionId", "resource", "phase", "records"],
+        "properties": {
+          "connectionId": { "type": "string" },
+          "resource": { "type": "string" },
+          "phase": { "enum": ["backfill", "poll"] },
+          "lastRunAt": { "type": "string", "description": "An ISO 8601 time." },
+          "nextRunAt": { "type": "string", "description": "An ISO 8601 time." },
+          "error": { "type": "string" },
+          "records": { "type": "integer" }
+        }
+      }
+    }
+  },
+  "x-biscuit-problems": {
+    "NOT_FOUND": { "status": 404, "title": "Not found" },
+    "INVALID_INPUT": { "status": 400, "title": "Invalid input" },
+    "REFUSED": { "status": 403, "title": "Refused" },
+    "NO_POLICY": { "status": 403, "title": "No policy" },
+    "NO_CONNECTION": { "status": 409, "title": "No connection" },
+    "NEEDS_REAUTH": { "status": 409, "title": "The connection needs a new grant" },
+    "RATE_LIMITED": { "status": 429, "title": "Rate limited" },
+    "WEBHOOK_SIGNATURE": { "status": 401, "title": "Invalid signature" },
+    "UPSTREAM": { "status": 502, "title": "The service failed" },
+    "CONFIG": { "status": 500, "title": "Server error" },
+    "UNAUTHENTICATED": { "status": 401, "title": "Not authenticated" },
+    "FORBIDDEN": { "status": 403, "title": "Forbidden" },
+    "CSRF": { "status": 403, "title": "Origin not allowed" },
+    "SESSION_MISMATCH": { "status": 403, "title": "Wrong browser session" },
+    "METHOD_NOT_ALLOWED": { "status": 405, "title": "Method not allowed" },
+    "UNSUPPORTED_MEDIA_TYPE": { "status": 415, "title": "Unsupported media type" },
+    "PAYLOAD_TOO_LARGE": { "status": 413, "title": "Payload too large" },
+    "INTERNAL": { "status": 500, "title": "Server error" }
+  }
+}
