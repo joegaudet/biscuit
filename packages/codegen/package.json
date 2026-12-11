@@ -27,6 +27,7 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "bin",
     "dist",
     "CHANGELOG.md",
     "README.md",
@@ -50,7 +51,7 @@
     "yaml": "^2.9.1"
   },
   "bin": {
-    "biscuit-codegen": "./dist/bin.js"
+    "biscuit-codegen": "./bin/biscuit-codegen.js"
   },
   "devDependencies": {
     "ajv": "^8.17.1"
