@@ -46,6 +46,11 @@
               "public": 0
             },
             "types": 3,
+            "nativeTypes": [
+              { "name": "issue", "title": "Issue", "shared": "work-item" },
+              { "name": "pull_request", "title": "Pull request", "shared": "work-item" },
+              { "name": "label", "title": "Label" }
+            ],
             "connections": 1,
             "webhooks": true,
             "webhookUrl": "https://app.example.com/biscuit/webhooks/github",

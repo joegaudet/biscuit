@@ -27,9 +27,10 @@ RSpec.describe "The OpenAPI contract" do # rubocop:disable RSpec/DescribeClass
     listConnections: ->(c) { c.connections.list(connector: "github") },
     getConnection: ->(c) { c.connections.get("con_1") },
     removeConnection: ->(c) { c.connections.remove("con_1") },
-    startConnection: ->(c) { c.connections.start("github", kind: "user") },
+    startConnection: ->(c) { c.connections.start("github", kind: "user", settings: { "baseUrl" => "https://ghe.example.com" }) },
     createConnectionWithToken: lambda { |c|
-      c.connections.create_with_token("linear", token: "lin_api_x", kind: "install", extra: { "team" => "T1" })
+      c.connections.create_with_token("linear", token: "lin_api_x", kind: "install", extra: { "team" => "T1" },
+                                                settings: { "baseUrl" => "https://linear.example.com" })
     }
   }
 

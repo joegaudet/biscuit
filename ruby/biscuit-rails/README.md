@@ -121,28 +121,28 @@ An answer is the parsed JSON of the server. The keys are strings, with the names
 `result["connectionId"]`, not `connection_id`. The shapes are in
 [`openapi.json`](../../packages/server/openapi.json).
 
-| Method                                                            | Route                                     |
-| ----------------------------------------------------------------- | ----------------------------------------- |
-| `health`                                                          | `GET /health`                             |
-| `openapi`                                                         | `GET /openapi.json`                       |
-| `connectors.list`                                                 | `GET /connectors`                         |
-| `actions.list(connector:, risk:, search:, limit:, cursor:)`       | `GET /actions`                            |
-| `actions.all(connector:, risk:, search:, limit:)`                 | `GET /actions`, each page                 |
-| `actions.get(name)`                                               | `GET /actions/:name`                      |
-| `actions.run(name, input = nil, connection_id: nil)`              | `POST /actions/:name/run`                 |
-| `query(query)`                                                    | `POST /query`                             |
-| `records.get(ref)`                                                | `GET /records/:connector/:type/:id`       |
-| `records.links(ref)`                                              | `GET /records/:connector/:type/:id/links` |
-| `approvals.list(state:)`                                          | `GET /approvals`                          |
-| `approvals.get(id)`                                               | `GET /approvals/:id`                      |
-| `approvals.approve(id)`                                           | `POST /approvals/:id/approve`             |
-| `approvals.reject(id, reason = nil)`                              | `POST /approvals/:id/reject`              |
-| `connections.list(connector:)`                                    | `GET /connections`                        |
-| `connections.get(id)`                                             | `GET /connections/:id`                    |
-| `connections.start(connector, kind:)`                             | `POST /connections/:connector/start`      |
-| `connections.callback_url(connector)`                             | The URL of the callback. Do not fetch it. |
-| `connections.create_with_token(connector, token:, kind:, extra:)` | `POST /connections/:connector/token`      |
-| `connections.remove(id)`                                          | `DELETE /connections/:id`                 |
+| Method                                                                       | Route                                     |
+| ---------------------------------------------------------------------------- | ----------------------------------------- |
+| `health`                                                                     | `GET /health`                             |
+| `openapi`                                                                    | `GET /openapi.json`                       |
+| `connectors.list`                                                            | `GET /connectors`                         |
+| `actions.list(connector:, risk:, search:, limit:, cursor:)`                  | `GET /actions`                            |
+| `actions.all(connector:, risk:, search:, limit:)`                            | `GET /actions`, each page                 |
+| `actions.get(name)`                                                          | `GET /actions/:name`                      |
+| `actions.run(name, input = nil, connection_id: nil)`                         | `POST /actions/:name/run`                 |
+| `query(query)`                                                               | `POST /query`                             |
+| `records.get(ref)`                                                           | `GET /records/:connector/:type/:id`       |
+| `records.links(ref)`                                                         | `GET /records/:connector/:type/:id/links` |
+| `approvals.list(state:)`                                                     | `GET /approvals`                          |
+| `approvals.get(id)`                                                          | `GET /approvals/:id`                      |
+| `approvals.approve(id)`                                                      | `POST /approvals/:id/approve`             |
+| `approvals.reject(id, reason = nil)`                                         | `POST /approvals/:id/reject`              |
+| `connections.list(connector:)`                                               | `GET /connections`                        |
+| `connections.get(id)`                                                        | `GET /connections/:id`                    |
+| `connections.start(connector, kind:, settings:)`                             | `POST /connections/:connector/start`      |
+| `connections.callback_url(connector)`                                        | The URL of the callback. Do not fetch it. |
+| `connections.create_with_token(connector, token:, kind:, extra:, settings:)` | `POST /connections/:connector/token`      |
+| `connections.remove(id)`                                                     | `DELETE /connections/:id`                 |
 
 - Each keyword is optional, except `token:`.
 - `actions.all` gives an Enumerator, or calls a block for each action.
@@ -151,6 +151,17 @@ An answer is the parsed JSON of the server. The keys are strings, with the names
 - A `query` is a Hash with the keys of the API: `type`, `shared`, `where`, `search`, `ids`,
   `linkedTo`, `updatedSince`, `connectors`, `limit`, `cursor`, `order`.
 - A path part is URL-encoded for you: the record id `a/b` goes out as `a%2Fb`.
+- Each connector of `connectors.list` has `nativeTypes`: an Array of `{ "name", "title", "shared" }`.
+  `shared` is the shared type of the native type. It is absent when there is none.
+- `settings:` is a Hash of non-secret settings of one connection, for example a base URL.
+  The server answers 403 (`Biscuit::ForbiddenError`) unless its `canSetConnectionSettings` hook
+  allows them. Put a secret in `extra:`, never in `settings:`.
+
+```ruby
+client.connections.create_with_token(
+  "github", token: token, settings: { "baseUrl" => "https://ghe.example.com/api/v3" }
+)
+```
 
 ```ruby
 client = Biscuit::Client.new(

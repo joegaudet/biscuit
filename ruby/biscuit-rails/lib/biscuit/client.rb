@@ -51,7 +51,8 @@ module Biscuit
 
     # `client.connectors`
     class Connectors < Resource
-      # Each connector of the server: an Array of ConnectorSummary.
+      # Each connector of the server: an Array of ConnectorSummary. Each one has `nativeTypes`:
+      # `[{ "name" => "pull_request", "title" => "Pull request", "shared" => "work-item" }]`.
       def list = call(:listConnectors).fetch("connectors")
     end
 
@@ -126,14 +127,19 @@ module Biscuit
 
       # `{ "url" => "…" }`: send the browser there. The answer also sets the state cookie of
       # the OAuth flow, which this client does not keep: see the README.
-      def start(connector, kind: nil) = call(:startConnection, { connector: }, body: { "kind" => kind }.compact)
+      # `settings` is a Hash of non-secret settings of this one connection, for example a base
+      # URL. The server answers 403 unless its `canSetConnectionSettings` hook allows them.
+      def start(connector, kind: nil, settings: nil)
+        call(:startConnection, { connector: }, body: { "kind" => kind, "settings" => settings }.compact)
+      end
 
       # The OAuth redirect URL. The service sends the browser there: do not fetch it.
       def callback_url(connector) = "#{@transport.base_url}/connections/#{Operations.segment(connector)}/callback"
 
       # Makes a connection from a pasted token or API key. No answer repeats the token.
-      def create_with_token(connector, token:, kind: nil, extra: nil)
-        body = { "token" => token, "kind" => kind, "extra" => extra }.compact
+      # `settings` is as for `start`. Put a secret in `extra`, never in `settings`.
+      def create_with_token(connector, token:, kind: nil, extra: nil, settings: nil)
+        body = { "token" => token, "kind" => kind, "extra" => extra, "settings" => settings }.compact
         call(:createConnectionWithToken, { connector: }, body: body).fetch("connection")
       end
 

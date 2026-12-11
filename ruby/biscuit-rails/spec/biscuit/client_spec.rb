@@ -15,6 +15,12 @@ RSpec.describe Biscuit::Client do
     expect(client.connectors.list).to eq(fixture(:listConnectors, 200)["connectors"])
   end
 
+  it "gives the native types of each connector" do
+    types = client.connectors.list.first.fetch("nativeTypes")
+    expect(types).to include({ "name" => "pull_request", "title" => "Pull request", "shared" => "work-item" })
+    expect(types).to include({ "name" => "label", "title" => "Label" })
+  end
+
   describe "actions" do
     it "lists one page with the filters in the query" do
       page = client.actions.list(connector: "github", risk: "write", search: "create issue", limit: 10, cursor: "c 1")
@@ -136,6 +142,21 @@ RSpec.describe Biscuit::Client do
     it "starts an OAuth flow" do
       expect(client.connections.start("github", kind: "user")).to eq(fixture(:startConnection, 200))
       expect(stub.last.json).to eq("kind" => "user")
+    end
+
+    it "sends the settings of the connection, and no key without them" do
+      client.connections.start("github", settings: { "baseUrl" => "https://ghe.example.com" })
+      expect(stub.last.json).to eq("settings" => { "baseUrl" => "https://ghe.example.com" })
+      client.connections.create_with_token("linear", token: "lin_api_x", settings: { "baseUrl" => "https://l.example.com" })
+      expect(stub.last.json).to eq("token" => "lin_api_x", "settings" => { "baseUrl" => "https://l.example.com" })
+      client.connections.create_with_token("linear", token: "lin_api_x")
+      expect(stub.last.json).to eq("token" => "lin_api_x")
+    end
+
+    it "raises when the server refuses the settings" do
+      stub.problem(:startConnection, "FORBIDDEN")
+      expect { client.connections.start("github", settings: { "baseUrl" => "https://ghe.example.com" }) }
+        .to raise_error(Biscuit::ForbiddenError) { |error| expect(error.status).to eq(403) }
     end
 
     it "gives the callback URL and does not fetch it" do

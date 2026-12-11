@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from biscuit_django import BiscuitClient, ConfigurationError, InvalidResponseError
+from biscuit_django import (
+    BiscuitClient,
+    ConfigurationError,
+    ForbiddenError,
+    InvalidResponseError,
+)
 from biscuit_django.types import RecordRef, RunDone, RunPending
 
 from .conftest import StubServer, fixture
@@ -23,6 +28,12 @@ def test_health_and_openapi(client: BiscuitClient, stub: StubServer) -> None:
 
 def test_connectors_list(client: BiscuitClient) -> None:
     assert client.connectors.list() == fixture("listConnectors", 200)["connectors"]
+
+
+def test_connectors_list_gives_the_native_types(client: BiscuitClient) -> None:
+    types = client.connectors.list()[0]["nativeTypes"]
+    assert {"name": "pull_request", "title": "Pull request", "shared": "work-item"} in types
+    assert {"name": "label", "title": "Label"} in types
 
 
 def test_actions_list_sends_the_filters(client: BiscuitClient, stub: StubServer) -> None:
@@ -150,6 +161,27 @@ def test_connections_list_and_get(client: BiscuitClient, stub: StubServer) -> No
 def test_connections_start(client: BiscuitClient, stub: StubServer) -> None:
     assert client.connections.start("github", kind="user") == fixture("startConnection", 200)
     assert stub.last.json == {"kind": "user"}
+
+
+def test_the_settings_of_a_connection_are_sent(client: BiscuitClient, stub: StubServer) -> None:
+    client.connections.start("github", settings={"baseUrl": "https://ghe.example.com"})
+    assert stub.last.json == {"settings": {"baseUrl": "https://ghe.example.com"}}
+    client.connections.create_with_token(
+        "linear", token="lin_api_x", settings={"baseUrl": "https://l.example.com"}
+    )
+    assert stub.last.json == {
+        "token": "lin_api_x",
+        "settings": {"baseUrl": "https://l.example.com"},
+    }
+    client.connections.create_with_token("linear", token="lin_api_x")
+    assert stub.last.json == {"token": "lin_api_x"}
+
+
+def test_refused_settings_raise(client: BiscuitClient, stub: StubServer) -> None:
+    stub.problem("startConnection", "FORBIDDEN")
+    with pytest.raises(ForbiddenError) as raised:
+        client.connections.start("github", settings={"baseUrl": "https://ghe.example.com"})
+    assert raised.value.status == 403
 
 
 def test_callback_url_is_not_fetched(client: BiscuitClient, stub: StubServer) -> None:

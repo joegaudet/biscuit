@@ -127,28 +127,28 @@ An answer is the parsed JSON of the server. The keys keep the names of the API:
 `approval["connectionId"]`, not `connection_id`. `biscuit_django.types` has a `TypedDict` for
 each shape. The shapes are in [`openapi.json`](../../packages/server/openapi.json).
 
-| Method                                                            | Route                                     |
-| ----------------------------------------------------------------- | ----------------------------------------- |
-| `health()`                                                        | `GET /health`                             |
-| `openapi()`                                                       | `GET /openapi.json`                       |
-| `connectors.list()`                                               | `GET /connectors`                         |
-| `actions.list(connector=, risk=, search=, limit=, cursor=)`       | `GET /actions`                            |
-| `actions.all(connector=, risk=, search=, limit=)`                 | `GET /actions`, each page                 |
-| `actions.get(name)`                                               | `GET /actions/:name`                      |
-| `actions.run(name, input=None, connection_id=None)`               | `POST /actions/:name/run`                 |
-| `query(query)`                                                    | `POST /query`                             |
-| `records.get(ref)`                                                | `GET /records/:connector/:type/:id`       |
-| `records.links(ref)`                                              | `GET /records/:connector/:type/:id/links` |
-| `approvals.list(state=)`                                          | `GET /approvals`                          |
-| `approvals.get(id)`                                               | `GET /approvals/:id`                      |
-| `approvals.approve(id)`                                           | `POST /approvals/:id/approve`             |
-| `approvals.reject(id, reason=None)`                               | `POST /approvals/:id/reject`              |
-| `connections.list(connector=)`                                    | `GET /connections`                        |
-| `connections.get(id)`                                             | `GET /connections/:id`                    |
-| `connections.start(connector, kind=)`                             | `POST /connections/:connector/start`      |
-| `connections.callback_url(connector)`                             | The URL of the callback. Do not fetch it. |
-| `connections.create_with_token(connector, token=, kind=, extra=)` | `POST /connections/:connector/token`      |
-| `connections.remove(id)`                                          | `DELETE /connections/:id`                 |
+| Method                                                                       | Route                                     |
+| ---------------------------------------------------------------------------- | ----------------------------------------- |
+| `health()`                                                                   | `GET /health`                             |
+| `openapi()`                                                                  | `GET /openapi.json`                       |
+| `connectors.list()`                                                          | `GET /connectors`                         |
+| `actions.list(connector=, risk=, search=, limit=, cursor=)`                  | `GET /actions`                            |
+| `actions.all(connector=, risk=, search=, limit=)`                            | `GET /actions`, each page                 |
+| `actions.get(name)`                                                          | `GET /actions/:name`                      |
+| `actions.run(name, input=None, connection_id=None)`                          | `POST /actions/:name/run`                 |
+| `query(query)`                                                               | `POST /query`                             |
+| `records.get(ref)`                                                           | `GET /records/:connector/:type/:id`       |
+| `records.links(ref)`                                                         | `GET /records/:connector/:type/:id/links` |
+| `approvals.list(state=)`                                                     | `GET /approvals`                          |
+| `approvals.get(id)`                                                          | `GET /approvals/:id`                      |
+| `approvals.approve(id)`                                                      | `POST /approvals/:id/approve`             |
+| `approvals.reject(id, reason=None)`                                          | `POST /approvals/:id/reject`              |
+| `connections.list(connector=)`                                               | `GET /connections`                        |
+| `connections.get(id)`                                                        | `GET /connections/:id`                    |
+| `connections.start(connector, kind=, settings=)`                             | `POST /connections/:connector/start`      |
+| `connections.callback_url(connector)`                                        | The URL of the callback. Do not fetch it. |
+| `connections.create_with_token(connector, token=, kind=, extra=, settings=)` | `POST /connections/:connector/token`      |
+| `connections.remove(id)`                                                     | `DELETE /connections/:id`                 |
 
 - Each keyword is optional, except `token=`.
 - `actions.all` is a generator over each page.
@@ -157,6 +157,17 @@ each shape. The shapes are in [`openapi.json`](../../packages/server/openapi.jso
 - A `query` is a dict with the keys of the API: `type`, `shared`, `where`, `search`, `ids`,
   `linkedTo`, `updatedSince`, `connectors`, `limit`, `cursor`, `order`.
 - A path part is URL-encoded for you: the record id `a/b` goes out as `a%2Fb`.
+- Each connector of `connectors.list` has `nativeTypes`: a list of `{"name", "title", "shared"}`.
+  `shared` is the shared type of the native type. It is absent when there is none.
+- `settings=` is a dict of non-secret settings of one connection, for example a base URL.
+  The server answers 403 (`ForbiddenError`) unless its `canSetConnectionSettings` hook allows
+  them. Put a secret in `extra=`, never in `settings=`.
+
+```python
+client.connections.create_with_token(
+    "github", token=token, settings={"baseUrl": "https://ghe.example.com/api/v3"}
+)
+```
 
 ```python
 from biscuit_django import BiscuitClient, Token

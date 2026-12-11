@@ -51,9 +51,15 @@ CALLS: dict[str, Callable[[BiscuitClient], object]] = {
     "listConnections": lambda c: c.connections.list(connector="github"),
     "getConnection": lambda c: c.connections.get("con_1"),
     "removeConnection": lambda c: c.connections.remove("con_1"),
-    "startConnection": lambda c: c.connections.start("github", kind="user"),
+    "startConnection": lambda c: c.connections.start(
+        "github", kind="user", settings={"baseUrl": "https://ghe.example.com"}
+    ),
     "createConnectionWithToken": lambda c: c.connections.create_with_token(
-        "linear", token="lin_api_x", kind="install", extra={"team": "T1"}
+        "linear",
+        token="lin_api_x",
+        kind="install",
+        extra={"team": "T1"},
+        settings={"baseUrl": "https://linear.example.com"},
     ),
 }
 

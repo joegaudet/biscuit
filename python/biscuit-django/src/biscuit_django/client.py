@@ -392,13 +392,22 @@ class Connections(_Resource):
         """``{"connection": {...}, "sync": [...]}``."""
         return cast(ConnectionDetail, self._call("getConnection", {"id": id}))
 
-    def start(self, connector: str, *, kind: ConnectionKind | None = None) -> StartResult:
+    def start(
+        self,
+        connector: str,
+        *,
+        kind: ConnectionKind | None = None,
+        settings: Mapping[str, Any] | None = None,
+    ) -> StartResult:
         """``{"url": "…"}``: send the browser there.
 
         The answer also sets the state cookie of the OAuth flow. This client does not keep
         it: see the README.
+
+        ``settings`` holds non-secret settings of this one connection, for example a base
+        URL. The server answers 403 unless its ``canSetConnectionSettings`` hook allows them.
         """
-        body = _compact(kind=kind)
+        body = _compact(kind=kind, settings=settings)
         return cast(StartResult, self._call("startConnection", {"connector": connector}, body=body))
 
     def callback_url(self, connector: str) -> str:
@@ -412,9 +421,13 @@ class Connections(_Resource):
         token: str,
         kind: ConnectionKind | None = None,
         extra: Mapping[str, str] | None = None,
+        settings: Mapping[str, Any] | None = None,
     ) -> Connection:
-        """Makes a connection from a pasted token or API key. No answer repeats the token."""
-        body = _compact(token=token, kind=kind, extra=extra)
+        """Makes a connection from a pasted token or API key. No answer repeats the token.
+
+        ``settings`` is as for ``start``. Put a secret in ``extra``, never in ``settings``.
+        """
+        body = _compact(token=token, kind=kind, extra=extra, settings=settings)
         found = self._call("createConnectionWithToken", {"connector": connector}, body=body)
         return cast(Connection, found["connection"])
 

@@ -113,6 +113,17 @@ class ConnectorAuth(TypedDict):
     flow: Literal["redirect", "token", "none"]
 
 
+SharedType = Literal["person", "message", "thread", "work-item", "repo"]
+
+
+class NativeType(TypedDict):
+    """A native type of a connector. ``shared`` is the shared type that it maps onto."""
+
+    name: str
+    title: str
+    shared: NotRequired[SharedType]
+
+
 class ConnectorSummary(TypedDict):
     id: str
     name: str
@@ -121,6 +132,7 @@ class ConnectorSummary(TypedDict):
     actions: int
     risks: dict[Risk, int]
     types: int
+    nativeTypes: list[NativeType]
     connections: int
     webhooks: bool
     webhookUrl: NotRequired[str]

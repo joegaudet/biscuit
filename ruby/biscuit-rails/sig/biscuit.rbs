@@ -241,9 +241,9 @@ module Biscuit
     class Connections < Resource
       def list: (?connector: String?) -> Array[json]
       def get: (String id) -> json
-      def start: (String connector, ?kind: String?) -> json
+      def start: (String connector, ?kind: String?, ?settings: Hash[String, untyped]?) -> json
       def callback_url: (String connector) -> String
-      def create_with_token: (String connector, token: String, ?kind: String?, ?extra: Hash[String, String]?) -> json
+      def create_with_token: (String connector, token: String, ?kind: String?, ?extra: Hash[String, String]?, ?settings: Hash[String, untyped]?) -> json
       def remove: (String id) -> nil
     end
   end
