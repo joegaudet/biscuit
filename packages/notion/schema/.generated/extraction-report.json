@@ -1,0 +1,878 @@
+{
+  "source": "@notionhq/client api-endpoints/*.ts (makenotion/notion-sdk-js)",
+  "notionVersion": "2025-09-03",
+  "baseUrl": "https://api.notion.com/v1",
+  "endpoints": 83,
+  "operations": 82,
+  "inputExtracted": 82,
+  "inputPermissive": [],
+  "outputExtracted": 82,
+  "flattenedUnions": [
+    "updateSession",
+    "continueThread",
+    "updateBlock",
+    "createComment",
+    "updateComment",
+    "createMeetingNote",
+    "oauthToken",
+    "updatePageMarkdown"
+  ],
+  "sharedSchemas": 152,
+  "variantsOfOneOperation": [
+    {
+      "endpoint": "updateSessionStream",
+      "module": "agents",
+      "operation": "POST /sessions",
+      "headers": {
+        "Accept": "text/event-stream"
+      },
+      "note": "The same method and path as another endpoint. Not a separate operation."
+    }
+  ],
+  "entries": [
+    {
+      "endpoint": "listSkillsPlugins",
+      "module": "agent-skills",
+      "operation": "GET /ai/plugins",
+      "operationId": "agentSkills/listSkillsPlugins",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getPluginDirectory",
+      "module": "agent-skills",
+      "operation": "GET /ai/plugins/{id}",
+      "operationId": "agentSkills/getPluginDirectory",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getSkillDirectory",
+      "module": "agent-skills",
+      "operation": "GET /ai/skills/{id}",
+      "operationId": "agentSkills/getSkillDirectory",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "uploadSkill",
+      "module": "agent-skills",
+      "operation": "POST /ai/skills/{id}/upload",
+      "operationId": "agentSkills/uploadSkill",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "queryAgents",
+      "module": "agents",
+      "operation": "POST /agents/query",
+      "operationId": "agents/query",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getAgent",
+      "module": "agents",
+      "operation": "GET /agents/{agent_id}",
+      "operationId": "agents/get",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "deleteAgent",
+      "module": "agents",
+      "operation": "DELETE /agents/{agent_id}",
+      "operationId": "agents/delete",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateAgent",
+      "module": "agents",
+      "operation": "PATCH /agents/{agent_id}",
+      "operationId": "agents/update",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getInsights",
+      "module": "agents",
+      "operation": "GET /agents/{agent_id}/insights",
+      "operationId": "agents/getInsights",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateAgentStatus",
+      "module": "agents",
+      "operation": "PATCH /agents/{agent_id}/status",
+      "operationId": "agents/updateStatus",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateAgentCreditLimit",
+      "module": "agents",
+      "operation": "PATCH /agents/{agent_id}/credit_limit",
+      "operationId": "agents/updateCreditLimit",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "agentBatch",
+      "module": "agents",
+      "operation": "POST /agents/batch",
+      "operationId": "agents/batch",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateSession",
+      "module": "agents",
+      "operation": "POST /sessions",
+      "operationId": "agents/updateSession",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 3,
+      "notes": [
+        "flattened 3 variants of the request type"
+      ]
+    },
+    {
+      "endpoint": "retrieveSession",
+      "module": "agents",
+      "operation": "GET /sessions/{session_id}",
+      "operationId": "agents/retrieveSession",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "querySessions",
+      "module": "agents",
+      "operation": "POST /sessions/query",
+      "operationId": "agents/querySessions",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "querySessionEvents",
+      "module": "agents",
+      "operation": "POST /sessions/{session_id}/events/query",
+      "operationId": "agents/querySessionEvents",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "cancelSession",
+      "module": "agents",
+      "operation": "POST /sessions/{session_id}/cancel",
+      "operationId": "agents/cancelSession",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "chatWithAgent",
+      "module": "agents",
+      "operation": "POST /agents/{agent_id}/chat",
+      "operationId": "agents/chatWithAgent",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "continueThread",
+      "module": "agents",
+      "operation": "POST /threads/{thread_id}/continue",
+      "operationId": "agents/continueThread",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 2,
+      "notes": [
+        "flattened 2 variants of the request type"
+      ]
+    },
+    {
+      "endpoint": "createExternalAgentStubVault",
+      "module": "agents",
+      "operation": "POST /external_agent_stub/{agent_id}/vaults",
+      "operationId": "agents/createExternalAgentStubVault",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "deleteExternalAgentStubVault",
+      "module": "agents",
+      "operation": "DELETE /external_agent_stub/{agent_id}/vaults/{vault_id}",
+      "operationId": "agents/deleteExternalAgentStubVault",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateExternalAgentStubVault",
+      "module": "agents",
+      "operation": "PATCH /external_agent_stub/{agent_id}/vaults/{vault_id}",
+      "operationId": "agents/updateExternalAgentStubVault",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "listAgents",
+      "module": "agents",
+      "operation": "GET /agents",
+      "operationId": "agents/list",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "listExternalAgentStubSessionEvents",
+      "module": "agents",
+      "operation": "GET /external_agent_stub/{agent_id}/sessions/{session_id}/events",
+      "operationId": "agents/listExternalAgentStubSessionEvents",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "listThreadMessages",
+      "module": "agents",
+      "operation": "GET /threads/{thread_id}/messages",
+      "operationId": "agents/listThreadMessages",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "sendThreadMessage",
+      "module": "agents",
+      "operation": "POST /threads/{thread_id}/messages",
+      "operationId": "agents/sendThreadMessage",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "listThreads",
+      "module": "agents",
+      "operation": "GET /agents/{agent_id}/threads",
+      "operationId": "agents/listThreads",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "queryThreadMessages",
+      "module": "agents",
+      "operation": "POST /threads/{thread_id}/messages/query",
+      "operationId": "agents/queryThreadMessages",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "queryThreads",
+      "module": "agents",
+      "operation": "POST /agents/{agent_id}/threads/query",
+      "operationId": "agents/queryThreads",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "sendExternalAgentStubSessionMessage",
+      "module": "agents",
+      "operation": "POST /external_agent_stub/{agent_id}/sessions/{session_id}/messages",
+      "operationId": "agents/sendExternalAgentStubSessionMessage",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "startExternalAgentStubSession",
+      "module": "agents",
+      "operation": "POST /external_agent_stub/{agent_id}/sessions",
+      "operationId": "agents/startExternalAgentStubSession",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getAsyncTask",
+      "module": "async-tasks",
+      "operation": "GET /async_tasks/{task_id}",
+      "operationId": "asyncTasks/get",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getBlock",
+      "module": "blocks",
+      "operation": "GET /blocks/{block_id}",
+      "operationId": "blocks/get",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateBlock",
+      "module": "blocks",
+      "operation": "PATCH /blocks/{block_id}",
+      "operationId": "blocks/update",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 31,
+      "notes": [
+        "flattened 31 variants of the request type"
+      ]
+    },
+    {
+      "endpoint": "deleteBlock",
+      "module": "blocks",
+      "operation": "DELETE /blocks/{block_id}",
+      "operationId": "blocks/delete",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "listBlockChildren",
+      "module": "blocks",
+      "operation": "GET /blocks/{block_id}/children",
+      "operationId": "blocks/listChildren",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "appendBlockChildren",
+      "module": "blocks",
+      "operation": "PATCH /blocks/{block_id}/children",
+      "operationId": "blocks/appendChildren",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "createComment",
+      "module": "comments",
+      "operation": "POST /comments",
+      "operationId": "comments/create",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 4,
+      "notes": [
+        "flattened 4 variants of the request type"
+      ]
+    },
+    {
+      "endpoint": "listComments",
+      "module": "comments",
+      "operation": "GET /comments",
+      "operationId": "comments/list",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getComment",
+      "module": "comments",
+      "operation": "GET /comments/{comment_id}",
+      "operationId": "comments/get",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateComment",
+      "module": "comments",
+      "operation": "PATCH /comments/{comment_id}",
+      "operationId": "comments/update",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 2,
+      "notes": [
+        "flattened 2 variants of the request type"
+      ]
+    },
+    {
+      "endpoint": "deleteComment",
+      "module": "comments",
+      "operation": "DELETE /comments/{comment_id}",
+      "operationId": "comments/delete",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "listCustomEmojis",
+      "module": "custom-emojis",
+      "operation": "GET /custom_emojis",
+      "operationId": "customEmojis/list",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getDataSource",
+      "module": "data-sources",
+      "operation": "GET /data_sources/{data_source_id}",
+      "operationId": "dataSources/get",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateDataSource",
+      "module": "data-sources",
+      "operation": "PATCH /data_sources/{data_source_id}",
+      "operationId": "dataSources/update",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "queryDataSource",
+      "module": "data-sources",
+      "operation": "POST /data_sources/{data_source_id}/query",
+      "operationId": "dataSources/query",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "createDataSource",
+      "module": "data-sources",
+      "operation": "POST /data_sources",
+      "operationId": "dataSources/create",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "listDataSourceTemplates",
+      "module": "data-sources",
+      "operation": "GET /data_sources/{data_source_id}/templates",
+      "operationId": "dataSources/listTemplates",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getDatabase",
+      "module": "databases",
+      "operation": "GET /databases/{database_id}",
+      "operationId": "databases/get",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateDatabase",
+      "module": "databases",
+      "operation": "PATCH /databases/{database_id}",
+      "operationId": "databases/update",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": [
+        "dropped \"archived\": in the type and in no parameter list"
+      ]
+    },
+    {
+      "endpoint": "createDatabase",
+      "module": "databases",
+      "operation": "POST /databases",
+      "operationId": "databases/create",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "createFileUpload",
+      "module": "file-uploads",
+      "operation": "POST /file_uploads",
+      "operationId": "fileUploads/create",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "listFileUploads",
+      "module": "file-uploads",
+      "operation": "GET /file_uploads",
+      "operationId": "fileUploads/list",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "sendFileUpload",
+      "module": "file-uploads",
+      "operation": "POST /file_uploads/{file_upload_id}/send",
+      "operationId": "fileUploads/send",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "completeFileUpload",
+      "module": "file-uploads",
+      "operation": "POST /file_uploads/{file_upload_id}/complete",
+      "operationId": "fileUploads/complete",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getFileUpload",
+      "module": "file-uploads",
+      "operation": "GET /file_uploads/{file_upload_id}",
+      "operationId": "fileUploads/get",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "createMeetingNote",
+      "module": "meeting-notes",
+      "operation": "POST /blocks/meeting_notes",
+      "operationId": "meetingNotes/create",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 2,
+      "notes": [
+        "flattened 2 variants of the request type"
+      ]
+    },
+    {
+      "endpoint": "queryMeetingNotes",
+      "module": "meeting-notes",
+      "operation": "POST /blocks/meeting_notes/query",
+      "operationId": "meetingNotes/query",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "createMeetingNotePage",
+      "module": "meeting-notes",
+      "operation": "POST /meeting_notes",
+      "operationId": "meetingNotes/createPage",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateMeetingNotePage",
+      "module": "meeting-notes",
+      "operation": "PATCH /meeting_notes/{meeting_note_id}",
+      "operationId": "meetingNotes/updatePage",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "oauthToken",
+      "module": "oauth",
+      "operation": "POST /oauth/token",
+      "operationId": "oauth/token",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 3,
+      "notes": [
+        "flattened 3 variants of the request type"
+      ]
+    },
+    {
+      "endpoint": "oauthRevoke",
+      "module": "oauth",
+      "operation": "POST /oauth/revoke",
+      "operationId": "oauth/revoke",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "oauthIntrospect",
+      "module": "oauth",
+      "operation": "POST /oauth/introspect",
+      "operationId": "oauth/introspect",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "createPage",
+      "module": "pages",
+      "operation": "POST /pages",
+      "operationId": "pages/create",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getPage",
+      "module": "pages",
+      "operation": "GET /pages/{page_id}",
+      "operationId": "pages/get",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updatePage",
+      "module": "pages",
+      "operation": "PATCH /pages/{page_id}",
+      "operationId": "pages/update",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "movePage",
+      "module": "pages",
+      "operation": "POST /pages/{page_id}/move",
+      "operationId": "pages/move",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getPageProperty",
+      "module": "pages",
+      "operation": "GET /pages/{page_id}/properties/{property_id}",
+      "operationId": "pages/getProperty",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getPageMarkdown",
+      "module": "pages",
+      "operation": "GET /pages/{page_id}/markdown",
+      "operationId": "pages/getMarkdown",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updatePageMarkdown",
+      "module": "pages",
+      "operation": "PATCH /pages/{page_id}/markdown",
+      "operationId": "pages/updateMarkdown",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 4,
+      "notes": [
+        "flattened 4 variants of the request type"
+      ]
+    },
+    {
+      "endpoint": "search",
+      "module": "search",
+      "operation": "POST /search",
+      "operationId": "search/search",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getSelf",
+      "module": "users",
+      "operation": "GET /users/me",
+      "operationId": "users/getSelf",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "getUser",
+      "module": "users",
+      "operation": "GET /users/{user_id}",
+      "operationId": "users/get",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "listUsers",
+      "module": "users",
+      "operation": "GET /users",
+      "operationId": "users/list",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "listDatabaseViews",
+      "module": "views",
+      "operation": "GET /views",
+      "operationId": "views/listDatabaseViews",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "createView",
+      "module": "views",
+      "operation": "POST /views",
+      "operationId": "views/create",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": [
+        "the SDK lists no body keys: 12 keys of the type go in the body"
+      ]
+    },
+    {
+      "endpoint": "getView",
+      "module": "views",
+      "operation": "GET /views/{view_id}",
+      "operationId": "views/get",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "updateView",
+      "module": "views",
+      "operation": "PATCH /views/{view_id}",
+      "operationId": "views/update",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": [
+        "the SDK lists no body keys: 5 keys of the type go in the body"
+      ]
+    },
+    {
+      "endpoint": "deleteView",
+      "module": "views",
+      "operation": "DELETE /views/{view_id}",
+      "operationId": "views/delete",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "createViewQuery",
+      "module": "views",
+      "operation": "POST /views/{view_id}/queries",
+      "operationId": "views/createQuery",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": [
+        "the SDK lists no body keys: 1 keys of the type go in the body"
+      ]
+    },
+    {
+      "endpoint": "getViewQueryResults",
+      "module": "views",
+      "operation": "GET /views/{view_id}/queries/{query_id}",
+      "operationId": "views/getQueryResults",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    },
+    {
+      "endpoint": "deleteViewQuery",
+      "module": "views",
+      "operation": "DELETE /views/{view_id}/queries/{query_id}",
+      "operationId": "views/deleteQuery",
+      "input": "extracted",
+      "output": "extracted",
+      "variants": 1,
+      "notes": []
+    }
+  ]
+}

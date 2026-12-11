@@ -1,0 +1,7 @@
+{
+  "connector": "notion",
+  "source": { "path": "schema/.generated/notion-sdk.openapi.json" },
+  "out": "src/.generated",
+  "openapi": { "omitParams": ["Notion-Version", "notion-version"] },
+  "emit": { "defs": "shared", "types": true }
+}

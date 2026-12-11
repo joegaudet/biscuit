@@ -35,7 +35,10 @@
   "sideEffects": false,
   "scripts": {
     "build": "tsup",
-    "test": "vitest run"
+    "test": "vitest run",
+    "extract": "node scripts/extract.ts",
+    "codegen": "biscuit-codegen",
+    "codegen:check": "biscuit-codegen --check"
   },
   "publishConfig": {
     "access": "public"
@@ -46,5 +49,10 @@
   "dependencies": {
     "@sindresorhus/is": "^8.1.0",
     "@biscuit-ts/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@biscuit-ts/codegen": "workspace:^",
+    "@biscuit-ts/test-support": "workspace:^",
+    "ts-json-schema-generator": "^2.10.0"
   }
 }
