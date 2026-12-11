@@ -70,7 +70,7 @@ jobs:
   # The contract specs of both clients read packages/server/openapi.json. It is a committed file,
   # and a unit test of the server keeps it current, so these jobs need no Node build.
   ruby:
-    name: ruby ${{ matrix.ruby }} (biscuit-rails)
+    name: ruby ${{ matrix.ruby }} (biscuit-ts-rails)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -83,7 +83,7 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
-          working-directory: ruby/biscuit-rails
+          working-directory: ruby/biscuit-ts-rails
       # rubocop, steep and rspec.
       - run: sh ruby/check.sh
 
