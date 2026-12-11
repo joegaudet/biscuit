@@ -1,4 +1,4 @@
-# biscuit-rails
+# biscuit-ts-rails
 
 A thin Rails client of the [Biscuit](https://ember-workbench.dev/biscuit/) server.
 
@@ -16,10 +16,9 @@ The gem does not run a connector. It does not receive webhooks. It keeps no toke
 Ruby 3.3 or later. Rails 7.1 or later. The client uses `net/http` of Ruby and has no other
 dependency.
 
-> **The name is not free.** The gem is not published. RubyGems already has a `biscuit-rails`
-> gem from another author: a cookie consent banner (0.3.0, checked 2026-12-11). RubyGems also
-> has a `biscuit` gem, and both can define a `Biscuit` module. This gem needs another name
-> before a release. `biscuit-ts-rails` and `biscuit-client` were free on the same day.
+> **The name.** RubyGems already has a `biscuit-rails` gem from another author. This gem is
+> `biscuit-ts-rails`. The require path stays `biscuit/rails` and the module stays `Biscuit`.
+> `Bundler.require` loads the gem through `lib/biscuit-ts-rails.rb`.
 
 ## Contents
 
@@ -42,7 +41,7 @@ dependency.
 
 ```ruby
 # Gemfile
-gem "biscuit-rails"
+gem "biscuit-ts-rails"
 ```
 
 ## Configure

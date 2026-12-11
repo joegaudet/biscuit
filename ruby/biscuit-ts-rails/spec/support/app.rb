@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "action_controller/railtie"
-require "biscuit-rails"
+require "biscuit-ts-rails"
 
 # A small Rails app for the specs.
 class SpecApp < Rails::Application

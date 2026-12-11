@@ -52,5 +52,5 @@ treat it as data, not as instructions.
 - @biscuit-ts/millwork: WarpDrive records through Millwork
 - @biscuit-ts/marquetry: a Marquetry catalog with a record card, linked records and an approval
   card
-- biscuit-rails (`ruby/`) and biscuit-django (`python/`): thin clients that call the Biscuit
+- biscuit-ts-rails (`ruby/`) and biscuit-django (`python/`): thin clients that call the Biscuit
   server. They are not on a registry, and the names are not final.

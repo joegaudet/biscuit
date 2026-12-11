@@ -14,7 +14,7 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[3]
 PATH = ROOT / "packages" / "server" / "openapi.json"
 FIXTURES = Path(__file__).parent / "fixtures" / "responses.json"
-RUBY_FIXTURES = ROOT / "ruby" / "biscuit-rails" / "spec" / "fixtures" / "responses.json"
+RUBY_FIXTURES = ROOT / "ruby" / "biscuit-ts-rails" / "spec" / "fixtures" / "responses.json"
 METHODS = ("get", "post", "put", "patch", "delete")
 
 

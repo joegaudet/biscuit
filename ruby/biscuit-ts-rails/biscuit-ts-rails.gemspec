@@ -3,7 +3,7 @@
 require_relative "lib/biscuit/version"
 
 Gem::Specification.new do |spec|
-  spec.name = "biscuit-rails"
+  spec.name = "biscuit-ts-rails"
   spec.version = Biscuit::VERSION
   spec.authors = ["Joe Gaudet"]
   spec.email = ["joe@joegaudet.com"]
@@ -13,9 +13,9 @@ Gem::Specification.new do |spec|
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
 
-  spec.metadata["source_code_uri"] = "https://github.com/joegaudet/biscuit/tree/main/ruby/biscuit-rails"
+  spec.metadata["source_code_uri"] = "https://github.com/joegaudet/biscuit/tree/main/ruby/biscuit-ts-rails"
   spec.metadata["bug_tracker_uri"] = "https://github.com/joegaudet/biscuit/issues"
-  spec.metadata["changelog_uri"] = "https://github.com/joegaudet/biscuit/blob/main/ruby/biscuit-rails/CHANGELOG.md"
+  spec.metadata["changelog_uri"] = "https://github.com/joegaudet/biscuit/blob/main/ruby/biscuit-ts-rails/CHANGELOG.md"
   spec.metadata["rubygems_mfa_required"] = "true"
 
   spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "LICENSE", "README.md", "CHANGELOG.md"]
