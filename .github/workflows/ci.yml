@@ -66,3 +66,39 @@ jobs:
       - run: pnpm test:guide
       # The pages workflow runs this build. A failure here is a failed deploy after the merge.
       - run: pnpm guide:build
+
+  # The contract specs of both clients read packages/server/openapi.json. It is a committed file,
+  # and a unit test of the server keeps it current, so these jobs need no Node build.
+  ruby:
+    name: ruby ${{ matrix.ruby }} (biscuit-rails)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.3 is `required_ruby_version` of the gemspec and the .ruby-version file.
+        ruby: ['3.3', '3.4']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+          working-directory: ruby/biscuit-rails
+      # rubocop, steep and rspec.
+      - run: sh ruby/check.sh
+
+  python:
+    name: python ${{ matrix.python }} (biscuit-django)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 is `requires-python` of pyproject.toml.
+        python: ['3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: ${{ matrix.python }}
+      # ruff, mypy and pytest. `uv run` installs the locked dependencies.
+      - run: sh python/check.sh
