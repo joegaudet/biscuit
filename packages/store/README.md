@@ -273,7 +273,7 @@ import { storeConformance } from '@biscuit-ts/store/conformance'
 
 storeConformance('memory', () => memoryStore())
 // A store that decides an open point of the contract in another way can skip that check:
-storeConformance('memory', () => memoryStore(), { skip: ['empty-tenant-throws'] })
+storeConformance('memory', () => memoryStore())
 ```
 
 `makeStore` runs before each test and must return an empty store. The checks that you can skip:
