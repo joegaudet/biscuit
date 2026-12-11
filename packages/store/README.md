@@ -84,6 +84,7 @@ All tables are in one schema (`biscuit`). Each table with data of a tenant has a
 | `links`              | A link from one record to another: `relation`, `source`.                                              | all columns                                    |
 | `sync_state`         | The cursor and the phase of each sync resource of a connection.                                       | `(connection_id, resource)`                    |
 | `deliveries`         | The delivery ids of webhooks that the server has seen. No tenant.                                     | `(connector, delivery_id)`                     |
+| `leases`             | One row for each held lease: the owner token and the expiry. No tenant.                               | `key`                                          |
 | `approvals`          | The writes that wait for a person, and their result.                                                  | `(tenant, id)`                                 |
 | `embeddings`         | One vector for each record. Only with semantic search.                                                | as `records`                                   |
 | `biscuit_migrations` | The migrations that ran.                                                                              | `name`                                         |
@@ -256,6 +257,40 @@ each 500 claims.
 Any other change of state throws `StoreError` with the code `APPROVAL_STATE`. Of two approves at
 one time, one wins and one throws. A patch without `state` (for example `{ result }`) always
 applies. A patch cannot change the id, the tenant, the action, the input or the caller.
+
+## Leases
+
+`lease(key, ttlMs)` gives a job to one process. The worker uses it so one worker runs a sync
+resource. It returns a `Lease`, or `undefined` while another holder has the key.
+
+```ts
+const lease = await store.lease('sync:conn-1:issues', 60_000)
+if (lease) {
+  try {
+    // … do the work. In a long job, call `await lease.renew()` and stop when it is `false`.
+  } finally {
+    await lease.release()
+  }
+}
+```
+
+- The table `leases` holds one row for each key: an owner token and `expires_at`. The migration
+  `002_leases` adds it.
+- The expiry uses the clock of the database (`clock_timestamp()`). The clocks of the processes
+  do not matter.
+- Acquire is one statement: `insert ... on conflict (key) do update ... where expires_at <=
+clock_timestamp()`. It inserts a free key or takes over an expired row. Of two calls at one
+  time, one wins.
+- `renew(ttlMs?)` and `release()` check the token. A holder whose lease expired gets `false`
+  from `renew`, also when no other holder took it yet. Its `release` changes nothing.
+- A lease protects a job only for its ttl. A holder that stops for longer than the ttl can
+  overlap with the next holder. Renew well before the expiry, and stop the work when `renew`
+  returns `false`.
+- `purgeDeliveries` also deletes lease rows that expired more than a day ago.
+
+`listSyncableConnections({ limit?, cursor? })` returns the connections of each tenant whose
+status is not `removed`, by id, 100 for each page (500 at most). It crosses tenants on purpose,
+like `findConnections`. Use it in server code only.
 
 ## Errors
 

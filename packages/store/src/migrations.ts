@@ -162,6 +162,18 @@ create table ${s}.approvals (
 create index approvals_state on ${s}.approvals (tenant, state, created_at desc);
 `,
   },
+  {
+    // One row for each lease key. Not a tenant table: a key names a job, like a delivery id.
+    name: '002_leases',
+    sql: ({ s }) => `
+create table ${s}.leases (
+  key text collate "C" primary key,
+  token text not null,
+  expires_at timestamptz not null
+);
+create index leases_expiry on ${s}.leases (expires_at);
+`,
+  },
 ]
 
 /** The key of the advisory lock of `migrate`. */

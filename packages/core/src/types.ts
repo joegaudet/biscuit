@@ -730,7 +730,7 @@ export interface Store {
    */
   lease?(key: string, ttlMs: number): Promise<Lease | undefined>
   /**
-   * Optional: the connections of each tenant that are not removed, oldest first, in pages. The
+   * Optional: the connections of each tenant that are not removed, in pages and in a stable order. The
    * default page is 100 and the largest is 500. With it, the worker needs no list of tenants.
    * Server code only: it crosses tenants, so never pass its answer to a caller.
    */

@@ -106,6 +106,7 @@ for (const spec of backends()) {
           'connections',
           'credentials',
           'deliveries',
+          'leases',
           'links',
           'records',
           'sync_state',
@@ -113,7 +114,7 @@ for (const spec of backends()) {
         const names = await backend.db.query<{ name: string }>(
           `select name from "${schema}".biscuit_migrations order by name`,
         )
-        expect(names.rows.map(row => row.name)).toEqual(['001_init'])
+        expect(names.rows.map(row => row.name)).toEqual(['001_init', '002_leases'])
         // Data stays over a second migrate.
         const connection = await connect(store, 't1')
         await store.migrate()
@@ -692,7 +693,7 @@ for (const spec of backends()) {
           const names = await backend.db.query<{ name: string }>(
             `select name from "${schema}".biscuit_migrations`,
           )
-          expect(names.rows.map(row => row.name)).toEqual(['001_init'])
+          expect(names.rows.map(row => row.name)).toEqual(['001_init', '002_leases'])
         },
       )
 

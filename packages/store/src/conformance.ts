@@ -768,6 +768,121 @@ export function storeConformance(
       })
     })
 
+    describe('leases', () => {
+      const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+
+      it('gives a key to one of many holders at one time', async context => {
+        if (!store.lease) return context.skip()
+        const tries = await Promise.all(
+          Array.from({ length: 12 }, () => store.lease?.('lease-race', 60_000)),
+        )
+        const held = tries.filter(lease => lease !== undefined)
+        expect(held).toHaveLength(1)
+        // Another key is another lease.
+        expect(await store.lease('lease-other', 60_000)).toBeDefined()
+        expect(await store.lease('lease-race', 60_000)).toBeUndefined()
+        await held[0]?.release()
+        const next = await store.lease('lease-race', 60_000)
+        expect(next).toBeDefined()
+        expect(next?.token).not.toBe(held[0]?.token)
+      })
+
+      it('never lets two holders overlap', async context => {
+        if (!store.lease) return context.skip()
+        let holding = 0
+        let most = 0
+        let turns = 0
+        const holder = async () => {
+          for (let round = 0; round < 15; round++) {
+            const lease = await store.lease?.('lease-overlap', 60_000)
+            if (!lease) {
+              await wait(1)
+              continue
+            }
+            holding += 1
+            most = Math.max(most, holding)
+            turns += 1
+            await wait(2)
+            holding -= 1
+            await lease.release()
+          }
+        }
+        await Promise.all(Array.from({ length: 6 }, holder))
+        expect(most).toBe(1)
+        expect(turns).toBeGreaterThan(1)
+      })
+
+      it('lets an expired lease be taken over, and fails the renew of the stale holder', async context => {
+        if (!store.lease) return context.skip()
+        const stale = await store.lease('lease-expiry', 40)
+        expect(stale).toBeDefined()
+        await wait(120)
+        // Expired and not yet taken: the holder cannot bring it back.
+        expect(await stale?.renew()).toBe(false)
+        const fresh = await store.lease('lease-expiry', 60_000)
+        expect(fresh).toBeDefined()
+        expect(await stale?.renew(60_000)).toBe(false)
+        // The release of the stale holder does not free the lease of the new one.
+        await stale?.release()
+        expect(await store.lease('lease-expiry', 60_000)).toBeUndefined()
+        expect(await fresh?.renew()).toBe(true)
+      })
+
+      it('keeps a lease that the holder renews', async context => {
+        if (!store.lease) return context.skip()
+        const lease = await store.lease('lease-renew', 400)
+        await wait(250)
+        expect(await lease?.renew()).toBe(true)
+        await wait(250)
+        // 500 ms after the acquire: only the renew keeps it.
+        expect(await store.lease('lease-renew', 400)).toBeUndefined()
+        expect(await lease?.renew(60_000)).toBe(true)
+      })
+
+      it('refuses a key that is empty and a ttl that is not above 0', async context => {
+        if (!store.lease) return context.skip()
+        await expect(store.lease('', 1000)).rejects.toThrow()
+        await expect(store.lease('lease-bad', 0)).rejects.toThrow()
+      })
+    })
+
+    describe('syncable connections', () => {
+      it('lists the connections of each tenant that are not removed, in pages', async context => {
+        if (!store.listSyncableConnections) return context.skip()
+        const made = [await connect(A), await connect(B), await connect(A), await connect(B)]
+        await store.updateConnection(B, made[1]!.id, { status: 'removed' })
+        const want = [made[0]!.id, made[2]!.id, made[3]!.id].sort()
+        const whole = await store.listSyncableConnections()
+        expect(whole.connections.map(connection => connection.id).sort()).toEqual(want)
+        expect(whole.cursor).toBeUndefined()
+
+        const found: string[] = []
+        let cursor: string | undefined
+        for (let page = 0; page < 10; page++) {
+          const result = await store.listSyncableConnections({
+            limit: 2,
+            ...(cursor === undefined ? {} : { cursor }),
+          })
+          expect(result.connections.length).toBeLessThanOrEqual(2)
+          found.push(...result.connections.map(connection => connection.id))
+          cursor = result.cursor
+          if (cursor === undefined) break
+        }
+        expect(found.sort()).toEqual(want)
+        // The secret part never comes with a connection.
+        expect(JSON.stringify(whole)).not.toContain(secret.accessToken)
+      })
+
+      it('does not list a connection after removeConnection', async context => {
+        if (!store.listSyncableConnections) return context.skip()
+        const gone = await connect(A)
+        const kept = await connect(A)
+        await store.removeConnection(A, gone.id)
+        const { connections } = await store.listSyncableConnections()
+        expect(connections.map(connection => connection.id)).toEqual([kept.id])
+      })
+    })
+
     describe('approvals', () => {
       it('creates, reads and lists approvals', async () => {
         const first = await store.createApproval(approval(A, { reason: 'A public message' }))

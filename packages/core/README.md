@@ -849,7 +849,7 @@ skips no check.
 - `lease(key, ttlMs)` gives the lease to one holder. It reads the time from the `now` option,
   the way the Postgres store reads the database clock.
 - `listSyncableConnections({ limit?, cursor? })` returns the connections of each tenant that
-  are not `removed`, oldest first.
+  are not `removed`, in pages.
 
 Two things differ from the Postgres store on purpose. Search is a substring match with no
 stemming. There is no semantic search.

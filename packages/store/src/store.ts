@@ -4,15 +4,18 @@
 // by it. A method with no tenant argument (`getCredentials`, the sync state methods) first reads
 // the tenant of the connection id, then filters by that tenant. Three statements cross tenants
 // on purpose, and each is a read: `findConnections` (a webhook has no tenant yet), the lookup of
-// the tenant of a connection id, and the row list of `reencryptCredentials`. `deliveries` has no
-// tenant: a delivery id belongs to a service, and the webhook has no tenant yet.
-import { createHash } from 'node:crypto'
+// the tenant of a connection id, the row list of `reencryptCredentials`, and
+// `listSyncableConnections` (the worker serves each tenant). `deliveries` has no tenant: a
+// delivery id belongs to a service, and the webhook has no tenant yet. `leases` has none either:
+// a lease key names a job.
+import { createHash, randomUUID } from 'node:crypto'
 import type {
   Approval,
   Change,
   Connection,
   Credentials,
   Json,
+  Lease,
   Link,
   MirrorRecord,
   QueryPage,
@@ -21,7 +24,7 @@ import type {
   StoredRecord,
   SyncState,
 } from '@biscuit-ts/core'
-import { isNumber, isPlainObject, isString } from '@sindresorhus/is'
+import { isArray, isNumber, isPlainObject, isString } from '@sindresorhus/is'
 import type { EncryptionKeyInput } from './crypto.js'
 import { encryptionKeys, openCredentials, sealCredentials } from './crypto.js'
 import type { Db, Row } from './db.js'
@@ -68,6 +71,16 @@ export interface PostgresStore extends Store {
   /** Closes the database, when the adapter owns it. */
   close(): Promise<void>
   releaseDelivery(connector: string, deliveryId: string): Promise<void>
+  /**
+   * Takes the lease of a key. The expiry uses the clock of the database, so the clocks of the
+   * processes do not matter. See `Store.lease` of `@biscuit-ts/core`.
+   */
+  lease(key: string, ttlMs: number): Promise<Lease | undefined>
+  /** The connections of each tenant that are not removed, in pages. Server code only. */
+  listSyncableConnections(options?: {
+    limit?: number
+    cursor?: string
+  }): Promise<{ connections: readonly Connection[]; cursor?: string }>
   /** Deletes delivery ids older than `olderThanMs` (default: `deliveryTtlMs`). Returns the count. */
   purgeDeliveries(olderThanMs?: number): Promise<number>
   /** Seals each credentials row again that an earlier key sealed. Returns the count. */
@@ -94,6 +107,12 @@ const TRANSITIONS: Readonly<Record<ApprovalState, readonly ApprovalState[]>> = {
   rejected: ['pending'],
   expired: ['pending'],
   failed: ['pending', 'approved'],
+}
+
+function leaseTtl(ttlMs: unknown): number {
+  if (!isNumber(ttlMs) || !Number.isFinite(ttlMs) || ttlMs <= 0)
+    throw new StoreError('INVALID', 'The ttl of a lease must be a number above 0.')
+  return ttlMs
 }
 
 function need(tenant: unknown): string {
@@ -1105,7 +1124,76 @@ where l.tenant = $1 and (
       ])
     },
 
+    async lease(key, ttlMs) {
+      if (!isString(key) || key === '') throw new StoreError('INVALID', 'A lease needs a key.')
+      const ttl = leaseTtl(ttlMs)
+      const token = randomUUID()
+      // One atomic statement: the insert wins a free key, the update takes an expired row.
+      // `clock_timestamp()` is the clock of the database, also inside a long transaction.
+      const { rows } = await db.query(
+        `insert into ${s}.leases (key, token, expires_at)
+         values ($1, $2, clock_timestamp() + ($3::float8 * interval '1 millisecond'))
+         on conflict (key) do update
+           set token = excluded.token, expires_at = excluded.expires_at
+           where ${s}.leases.expires_at <= clock_timestamp()
+         returning 1 as held`,
+        [key, token, ttl],
+      )
+      if (rows.length !== 1) return undefined
+      return {
+        token,
+        async renew(next) {
+          const renewed = await db.query(
+            `update ${s}.leases
+             set expires_at = clock_timestamp() + ($3::float8 * interval '1 millisecond')
+             where key = $1 and token = $2 and expires_at > clock_timestamp()
+             returning 1 as held`,
+            [key, token, leaseTtl(next ?? ttl)],
+          )
+          return renewed.rows.length === 1
+        },
+        async release() {
+          await db.query(`delete from ${s}.leases where key = $1 and token = $2`, [key, token])
+        },
+      }
+    },
+
+    async listSyncableConnections(page = {}) {
+      const limit = Math.min(Math.max(1, Math.trunc(page.limit ?? 100)), MAX_LIMIT)
+      let after: string | undefined
+      if (page.cursor !== undefined) {
+        try {
+          const data: unknown = JSON.parse(Buffer.from(page.cursor, 'base64url').toString())
+          if (isArray(data) && isString(data[0])) after = data[0]
+        } catch {
+          // Falls to the error below.
+        }
+        if (after === undefined) throw new StoreError('INVALID', 'The cursor is not valid.')
+      }
+      // Crosses tenants on purpose: the worker serves each tenant.
+      const { rows } = await system(tx =>
+        tx.query(
+          `select ${CONNECTION_COLUMNS} from ${s}.connections
+           where status <> 'removed' and ($1::text is null or id > $1::text collate "C")
+           order by id limit $2`,
+          [after ?? null, limit + 1],
+        ),
+      )
+      const connections = rows.slice(0, limit).map(toConnection)
+      const last = connections.at(-1)
+      return {
+        connections,
+        ...(rows.length > limit && last
+          ? { cursor: Buffer.from(JSON.stringify([last.id])).toString('base64url') }
+          : {}),
+      }
+    },
+
     async purgeDeliveries(olderThanMs = deliveryTtlMs) {
+      // A lease that expired a day ago belongs to a job that is gone.
+      await db
+        .query(`delete from ${s}.leases where expires_at < clock_timestamp() - interval '1 day'`)
+        .catch(() => undefined)
       const { rows } = await db.query(
         `delete from ${s}.deliveries
          where seen_at < now() - ($1::float8 * interval '1 millisecond') returning 1 as gone`,
