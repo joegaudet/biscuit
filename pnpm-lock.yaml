@@ -42,6 +42,153 @@ importers:
         specifier: ^5.0.4
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.27.7)(yaml@2.9.1))
 
+  packages/benchdog:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/codegen:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/core:
+    dependencies:
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/dovetail:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/github:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/kiln:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@biscuit-ts/github':
+        specifier: workspace:^
+        version: link:../github
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/linear:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/lumberyard:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/mcp:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@biscuit-ts/tools':
+        specifier: workspace:^
+        version: link:../tools
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/notion:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/server:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/slack:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/store:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/test-support:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/tools:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
+  packages/worker:
+    dependencies:
+      '@biscuit-ts/core':
+        specifier: workspace:^
+        version: link:../core
+      '@sindresorhus/is':
+        specifier: ^8.1.0
+        version: 8.1.0
+
 packages:
 
   '@cacheable/memory@2.2.0':
@@ -624,6 +771,10 @@ packages:
     resolution: {integrity: sha512-X7FT0rNtt+BsMBV4A3pIK2TRbyfS1LwslTz0qw7cThJ4FUQntijz4DdMpFHE+Xf3bs+L+v1wofO59bSFCNDvHA==}
     cpu: [x64]
     os: [win32]
+
+  '@sindresorhus/is@8.1.0':
+    resolution: {integrity: sha512-2SX/1jW6CIMAiebvVv5ZInoCEuWQmMyBoJXXGC6Vjakjp/fpxP5eHs7/V6WKuPEIbuK06+VpjH+vjLQhr98rDQ==}
+    engines: {node: '>=22'}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -1865,6 +2016,8 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.70.2':
     optional: true
+
+  '@sindresorhus/is@8.1.0': {}
 
   '@types/chai@5.2.3':
     dependencies:

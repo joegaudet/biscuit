@@ -1,4 +1,53 @@
 {
   "files": [],
-  "references": []
+  "references": [
+    {
+      "path": "./packages/core"
+    },
+    {
+      "path": "./packages/codegen"
+    },
+    {
+      "path": "./packages/store"
+    },
+    {
+      "path": "./packages/server"
+    },
+    {
+      "path": "./packages/worker"
+    },
+    {
+      "path": "./packages/tools"
+    },
+    {
+      "path": "./packages/mcp"
+    },
+    {
+      "path": "./packages/github"
+    },
+    {
+      "path": "./packages/slack"
+    },
+    {
+      "path": "./packages/linear"
+    },
+    {
+      "path": "./packages/notion"
+    },
+    {
+      "path": "./packages/benchdog"
+    },
+    {
+      "path": "./packages/kiln"
+    },
+    {
+      "path": "./packages/lumberyard"
+    },
+    {
+      "path": "./packages/dovetail"
+    },
+    {
+      "path": "./packages/test-support"
+    }
+  ]
 }

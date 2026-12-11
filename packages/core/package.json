@@ -1,0 +1,49 @@
+{
+  "name": "@biscuit-ts/core",
+  "version": "0.0.0",
+  "description": "The connector SDK of Biscuit: actions, connectors, policy hooks and the runtime.",
+  "keywords": [
+    "biscuit",
+    "ember-workbench",
+    "connectors",
+    "agents"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/biscuit.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://ember-workbench.dev/biscuit/",
+  "bugs": "https://github.com/joegaudet/biscuit/issues",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@sindresorhus/is": "^8.1.0"
+  }
+}
