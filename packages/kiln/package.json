@@ -47,5 +47,9 @@
     "@sindresorhus/is": "^8.1.0",
     "@biscuit-ts/core": "workspace:^",
     "@biscuit-ts/github": "workspace:^"
+  },
+  "devDependencies": {
+    "@biscuit-ts/test-support": "workspace:^",
+    "@biscuit-ts/worker": "workspace:^"
   }
 }
