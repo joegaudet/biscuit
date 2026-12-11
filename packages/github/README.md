@@ -275,13 +275,13 @@ const record = issueRecord(issueFromTheApi) // title, text, url, updatedAt, scop
 
 ## Sync
 
-| Resource   | Types                                          | Poll   | How                                                                             |
-| ---------- | ---------------------------------------------- | ------ | ------------------------------------------------------------------------------- |
-| `repos`    | `repo`                                         | 1 h    | `/installation/repositories`, or `/user/repos` for a user.                      |
-| `issues`   | `issue`, `pull_request`                        | 15 min | `/repos/{o}/{r}/issues?state=all&sort=updated&since=`, then `/pulls`.           |
-| `comments` | `issue_comment`, `pull_request_review_comment` | 15 min | `/issues/comments` and `/pulls/comments`, with `since`.                         |
-| `reviews`  | `pull_request_review`                          | 30 min | `/pulls`, then `/pulls/{n}/reviews` for each pull request that changed.         |
-| `users`    | `user`                                         | 24 h   | The members of the organization. For a user: the user and the orgs of the user. |
+| Resource   | Types                                          | Poll | How                                                                             |
+| ---------- | ---------------------------------------------- | ---- | ------------------------------------------------------------------------------- |
+| `repos`    | `repo`                                         | 1 h  | `/installation/repositories`, or `/user/repos` for a user.                      |
+| `issues`   | `issue`, `pull_request`                        | 1 h  | `/repos/{o}/{r}/issues?state=all&sort=updated&since=`, then `/pulls`.           |
+| `comments` | `issue_comment`, `pull_request_review_comment` | 1 h  | `/issues/comments` and `/pulls/comments`, with `since`.                         |
+| `reviews`  | `pull_request_review`                          | 1 h  | `/pulls`, then `/pulls/{n}/reviews` for each pull request that changed.         |
+| `users`    | `user`                                         | 24 h | The members of the organization. For a user: the user and the orgs of the user. |
 
 - **Backfill.** The first pass reads changes of the last `backfillDays` days (default 90).
 - **Poll.** The next pass reads from the start time of the last pass, less one minute.
@@ -293,8 +293,22 @@ const record = issueRecord(issueFromTheApi) // title, text, url, updatedAt, scop
 - **A repository with no issues.** A 404, a 410 or a 451 skips that repository.
 - `fetch` reads one record again for a `refetch` change, from its id alone.
 
-Webhooks carry the live changes. The polls are the safety net. One poll costs one request for
-each repository and resource.
+**Webhooks are the primary path.** They carry each live change at once. Register the webhook
+(see [Webhooks](#webhooks)). The polls are the safety net: they find a change when a webhook
+delivery was lost. One poll costs one request for each repository and resource, so each
+per-repository resource polls one time in an hour by default.
+
+Change the poll time of a resource with the `pollSeconds` option. Use a lower value only when
+you cannot register a webhook:
+
+```ts
+import { createGithub } from '@biscuit-ts/github'
+
+export const github = createGithub({ pollSeconds: { issues: 300, comments: 300 } })
+```
+
+The keys are the resource names. `DEFAULT_POLL_SECONDS` has the defaults. The worker option
+`defaultPollSeconds` does not change these: each resource states its own time.
 
 ## Webhooks
 
@@ -334,9 +348,19 @@ not in the mirror.
 `githubRateLimit(response)` reads `X-RateLimit-Limit`, `-Remaining` and `-Reset`. On a 403 or
 a 429 with `Retry-After`, `remaining` is 0 and `resetAt` is the end of the wait.
 
-The HTTP client of core waits and retries on a 429. GitHub reports a used-up primary limit
-with a 403. The sync resources turn that 403 into `BiscuitError('RATE_LIMITED')` with
-`details.rateLimit.resetAt`. The cursor stays, so the worker can go on later.
+GitHub reports a used-up limit with a 403 as well as a 429. `githubClassify` is the
+`Connector.classify` of this connector. It names these responses a rate limit:
+
+- A 403 or a 429 with `Retry-After`: a secondary limit.
+- A 403 or a 429 with `X-RateLimit-Remaining: 0`: the primary limit. The wait ends at
+  `X-RateLimit-Reset`.
+
+The HTTP client of core then treats them as it treats a 429, for each action and each sync
+request. It waits and tries again when the wait is 30 seconds or less. For a longer wait it
+throws `BiscuitError('RATE_LIMITED')` with `details.rateLimit.resetAt`. In a sync, the cursor
+stays, so the worker goes on after the reset.
+
+A 403 with neither header is a refusal (no permission). It stays `UPSTREAM` with status 403.
 
 ## Codegen
 

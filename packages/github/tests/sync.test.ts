@@ -1,7 +1,7 @@
 import { isBiscuitError, type Change } from '@biscuit-ts/core'
 import { harness, reply, type FakeService } from '@biscuit-ts/test-support'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_BACKFILL_DAYS, githubConnector } from '../src/base.js'
+import { DEFAULT_BACKFILL_DAYS, DEFAULT_POLL_SECONDS, githubConnector } from '../src/base.js'
 import { body, copies, installConnection, paged, smallGithub, userConnection } from './helpers.js'
 
 const now = () => new Date('2026-12-11T00:00:00Z')
@@ -47,6 +47,21 @@ describe('sync: resources', () => {
     for (const resource of connector.sync ?? [])
       for (const type of resource.types) expect(types.has(type)).toBe(true)
     expect(DEFAULT_BACKFILL_DAYS).toBe(90)
+  })
+
+  it('polls each per-repo resource one time in an hour by default, and takes other values', () => {
+    const seconds = (made: typeof connector) =>
+      Object.fromEntries((made.sync ?? []).map(resource => [resource.name, resource.pollSeconds]))
+    expect(seconds(connector)).toEqual({
+      repos: 3600,
+      issues: 3600,
+      comments: 3600,
+      reviews: 3600,
+      users: 86_400,
+    })
+    expect(DEFAULT_POLL_SECONDS.issues).toBe(3600)
+    const fast = githubConnector({ actions: [], pollSeconds: { issues: 300, comments: 600 } })
+    expect(seconds(fast)).toMatchObject({ issues: 300, comments: 600, reviews: 3600 })
   })
 })
 
@@ -272,8 +287,22 @@ describe('sync: rate limits', () => {
       status: 403,
       details: { rateLimit: { remaining: 0, resetAt: '2026-12-11T01:00:00.000Z' } },
     })
-    // One request: a 403 is not tried again.
+    // One request: the reset is an hour away, so the client does not wait for it.
     expect(h.service.requestsTo('GET', ISSUES)).toHaveLength(1)
+  })
+
+  it('waits for a short Retry-After on a 403 and tries again', async () => {
+    const h = await start()
+    h.service.fail({
+      status: 403,
+      times: 2,
+      path: ISSUES,
+      headers: { 'retry-after': '1' },
+      body: { message: 'You have exceeded a secondary rate limit.' },
+    })
+    const run = await h.sync('issues')
+    expect(run.done).toBe(true)
+    expect(h.service.requestsTo('GET', ISSUES).length).toBe(4)
   })
 
   it('turns the 403 of a secondary limit (Retry-After) into RATE_LIMITED', async () => {

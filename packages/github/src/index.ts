@@ -1,13 +1,13 @@
 import { actionsFrom, type Connector } from '@biscuit-ts/core'
 import { operations } from './.generated/index.js'
-import { githubConnector, type GithubAuthOptions } from './base.js'
+import { githubConnector, type GithubOptions } from './base.js'
 import { skipped } from './skipped.js'
 
 /**
  * The full GitHub connector for another host or other scopes: each REST action of the schema,
  * and all of `githubConnector`. `baseUrl` is the address of a GitHub Enterprise Server.
  */
-export function createGithub(options: GithubAuthOptions = {}): Connector {
+export function createGithub(options: GithubOptions = {}): Connector {
   return githubConnector({ ...options, actions: actionsFrom(operations), skipped })
 }
 

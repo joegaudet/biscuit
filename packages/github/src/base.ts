@@ -3,12 +3,21 @@ import { githubAuth, type GithubAuthOptions } from './auth.js'
 import { graphqlActions } from './graphql.js'
 import { hostsFor } from './hosts.js'
 import { types } from './mapping.js'
-import { githubRateLimit } from './rate-limit.js'
+import { githubClassify, githubRateLimit } from './rate-limit.js'
 import { githubReferences } from './references.js'
-import { githubSync } from './sync.js'
+import { githubSync, type GithubPollSeconds } from './sync.js'
 import { githubWebhooks } from './webhooks.js'
 
-export interface GithubConnectorOptions extends GithubAuthOptions {
+export interface GithubOptions extends GithubAuthOptions {
+  /**
+   * Seconds between the polls of a sync resource, by resource name. The defaults: `repos` 3600,
+   * `issues` 3600, `comments` 3600, `reviews` 3600, `users` 86400. Webhooks carry the live
+   * changes, so a poll is only the safety net. Lower a value when you have no webhook.
+   */
+  readonly pollSeconds?: GithubPollSeconds
+}
+
+export interface GithubConnectorOptions extends GithubOptions {
   /**
    * The REST actions of the connector. `@biscuit-ts/github` gives each one. For a part, give
    * the `actions` of some `@biscuit-ts/github/actions/<group>` modules.
@@ -24,7 +33,7 @@ export interface GithubConnectorOptions extends GithubAuthOptions {
  * rate limit. Sync and webhooks do not need any REST action.
  */
 export function githubConnector(options: GithubConnectorOptions): Connector {
-  const { actions, skipped, ...auth } = options
+  const { actions, skipped, pollSeconds, ...auth } = options
   return defineConnector({
     id: 'github',
     name: 'GitHub',
@@ -40,10 +49,15 @@ export function githubConnector(options: GithubConnectorOptions): Connector {
     },
     actions: [...actions, ...graphqlActions(auth.baseUrl)],
     types,
-    sync: githubSync(auth.now ? { now: auth.now } : {}),
+    sync: githubSync({
+      ...(auth.now ? { now: auth.now } : {}),
+      ...(pollSeconds ? { pollSeconds } : {}),
+    }),
     webhooks: githubWebhooks,
     references: githubReferences(auth.baseUrl),
     rateLimit: response => githubRateLimit(response, auth.now?.()),
+    // A 403 or a 429 with `Retry-After` or `X-RateLimit-Remaining: 0` is a rate limit.
+    classify: githubClassify,
     ...(skipped ? { skipped } : {}),
   })
 }
@@ -80,7 +94,8 @@ export type {
   GithubReview,
   GithubUser,
 } from './mapping.js'
-export { githubRateLimit } from './rate-limit.js'
+export { githubClassify, githubRateLimit } from './rate-limit.js'
 export { githubReferences } from './references.js'
-export { DEFAULT_BACKFILL_DAYS, githubSync } from './sync.js'
+export { DEFAULT_BACKFILL_DAYS, DEFAULT_POLL_SECONDS, githubSync } from './sync.js'
+export type { GithubPollSeconds } from './sync.js'
 export { githubSignature, githubWebhooks, WEBHOOK_EVENTS } from './webhooks.js'

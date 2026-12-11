@@ -44,32 +44,18 @@ function repoPath(repo: string): string {
 }
 
 /**
- * One GET. GitHub reports the primary rate limit with a 403 and `X-RateLimit-Remaining: 0`,
- * and the HTTP client retries a 429 only. So that 403 becomes `RATE_LIMITED` here: the
- * worker keeps the cursor and tries again after `details.rateLimit.resetAt`.
+ * One GET. GitHub reports a used-up rate limit with a 403. `Connector.classify`
+ * (`githubClassify`) names that response, so the HTTP client throws `RATE_LIMITED` for it, for
+ * a sync and for an action alike. The worker keeps the cursor and tries again after
+ * `details.rateLimit.resetAt`.
  */
 async function get<T>(context: SyncContext, url: string, query?: Query): Promise<T> {
-  try {
-    const response = await context.http.request<T>({
-      url,
-      ...(query ? { query } : {}),
-      ...(context.signal ? { signal: context.signal } : {}),
-    })
-    return response.data
-  } catch (error) {
-    if (isBiscuitError(error, 'UPSTREAM') && error.status === 403) {
-      const details = isPlainObject(error.details) ? error.details : {}
-      const rateLimit = isPlainObject(details['rateLimit']) ? details['rateLimit'] : undefined
-      if (rateLimit?.['remaining'] === 0) {
-        throw new BiscuitError('RATE_LIMITED', 'GitHub rate limit reached.', {
-          status: 403,
-          details: { rateLimit },
-          cause: error,
-        })
-      }
-    }
-    throw error
-  }
+  const response = await context.http.request<T>({
+    url,
+    ...(query ? { query } : {}),
+    ...(context.signal ? { signal: context.signal } : {}),
+  })
+  return response.data
 }
 
 /** The statuses that mean "this repository has no such data": gone, off, or blocked. */
@@ -350,16 +336,37 @@ async function fetchRecord(
 // ───────────────────────────── The resources ─────────────────────────────
 
 /**
+ * Seconds between the polls of each resource. Webhooks carry the live changes, so a poll is
+ * the safety net: one request for each repository and resource. An hour keeps that load low
+ * for an installation with many repositories.
+ */
+export const DEFAULT_POLL_SECONDS = {
+  repos: 3600,
+  issues: 3600,
+  comments: 3600,
+  reviews: 3600,
+  users: 86_400,
+} as const
+
+export type GithubPollSeconds = Partial<Record<keyof typeof DEFAULT_POLL_SECONDS, number>>
+
+/**
  * The sync resources of GitHub, in this order: `repos`, `issues`, `comments`, `reviews`,
  * `users`. Webhooks carry the live changes. The polls are the safety net.
  */
-export function githubSync(options: { now?: () => Date } = {}): readonly SyncResource[] {
+export function githubSync(
+  options: { now?: () => Date; pollSeconds?: GithubPollSeconds } = {},
+): readonly SyncResource[] {
   const now = options.now ?? (() => new Date())
+  const poll = (name: keyof typeof DEFAULT_POLL_SECONDS): number => {
+    const value = options.pollSeconds?.[name]
+    return isNumber(value) && value >= 1 ? value : DEFAULT_POLL_SECONDS[name]
+  }
 
   const repos: SyncResource = {
     name: 'repos',
     types: ['repo'],
-    pollSeconds: 3600,
+    pollSeconds: poll('repos'),
     fetch: fetchRecord,
     // The whole list, at each pass. A repository that left the list stays in the mirror
     // until a `repository` or `installation_repositories` webhook removes it.
@@ -377,7 +384,12 @@ export function githubSync(options: { now?: () => Date } = {}): readonly SyncRes
   }
 
   const issues = perRepo(
-    { name: 'issues', types: ['issue', 'pull_request'], pollSeconds: 900, fetch: fetchRecord },
+    {
+      name: 'issues',
+      types: ['issue', 'pull_request'],
+      pollSeconds: poll('issues'),
+      fetch: fetchRecord,
+    },
     [
       {
         // Issues, oldest change first. The list also has the pull requests that changed:
@@ -435,7 +447,7 @@ export function githubSync(options: { now?: () => Date } = {}): readonly SyncRes
     {
       name: 'comments',
       types: ['issue_comment', 'pull_request_review_comment'],
-      pollSeconds: 900,
+      pollSeconds: poll('comments'),
       fetch: fetchRecord,
     },
     [
@@ -454,7 +466,12 @@ export function githubSync(options: { now?: () => Date } = {}): readonly SyncRes
   )
 
   const reviews = perRepo(
-    { name: 'reviews', types: ['pull_request_review'], pollSeconds: 1800, fetch: fetchRecord },
+    {
+      name: 'reviews',
+      types: ['pull_request_review'],
+      pollSeconds: poll('reviews'),
+      fetch: fetchRecord,
+    },
     [
       {
         // GitHub lists reviews for one pull request only. So: the pull requests that changed,
@@ -486,7 +503,7 @@ export function githubSync(options: { now?: () => Date } = {}): readonly SyncRes
   const users: SyncResource = {
     name: 'users',
     types: ['user'],
-    pollSeconds: 86_400,
+    pollSeconds: poll('users'),
     fetch: fetchRecord,
     // An install on an organization: its members. An install on a user: that user.
     // A user connection: the user, then the members of each organization of the user.
