@@ -1,0 +1,218 @@
+import { readFileSync } from 'node:fs'
+import type { Caller, Visibility } from '@biscuit-ts/core'
+import { harness } from '@biscuit-ts/test-support'
+import { describe, expect, it } from 'vitest'
+import { authorizeRoom, visibilityCovers } from '../src/index.js'
+import {
+  attributeName,
+  dasherize,
+  isBiscuitRoom,
+  parseRoomName,
+  parseSharedResourceId,
+  resourceType,
+  roomName,
+  SHARED_RESOURCE_TYPES,
+  sharedResourceId,
+  sharedResourceType,
+} from '../src/names.js'
+
+describe('room names', () => {
+  it('writes and reads a room name', () => {
+    expect(roomName('org-1', 'github', 'acme/app')).toBe('biscuit/org-1/github:acme%2Fapp')
+    expect(roomName('org-1', 'github')).toBe('biscuit/org-1/github:all')
+    expect(parseRoomName('biscuit/org-1/github:acme%2Fapp')).toEqual({
+      tenant: 'org-1',
+      connector: 'github',
+      scope: 'acme/app',
+    })
+    expect(parseRoomName('biscuit/org-1/github:all')).toEqual({
+      tenant: 'org-1',
+      connector: 'github',
+    })
+  })
+
+  it('keeps each part apart, whatever characters it has', () => {
+    for (const [tenant, connector, scope] of [
+      ['a/b', 'c:d', 'e/f:g'],
+      ['t', 'slack', 'all'],
+      ['t', 'slack', 'ALL'],
+      ['été', 'x', "it's (a) *"],
+      ['t', 'x', '%61ll'],
+      ['t%2Fu', 'x', ' '],
+    ] as const) {
+      const room = roomName(tenant, connector, scope)
+      expect(parseRoomName(room), room).toEqual({ tenant, connector, scope })
+      expect(room.slice('biscuit/'.length).split('/')).toHaveLength(2)
+    }
+    expect(roomName('t', 'slack', 'all')).not.toBe(roomName('t', 'slack'))
+    expect(() => roomName('', 'x')).toThrow()
+  })
+
+  it('refuses each name that roomName did not write', () => {
+    for (const room of [
+      'notes:1',
+      'biscuit/',
+      'biscuit/t/github',
+      'biscuit/t/github:',
+      'biscuit/t/github:a/b',
+      'biscuit/t/u/github:a',
+      'biscuit/t/github:a:b',
+      'biscuit/t/github:%zz',
+      'biscuit/t/github:%41',
+      'biscuit//github:a',
+    ]) {
+      expect(parseRoomName(room), room).toBeUndefined()
+    }
+    expect(isBiscuitRoom('biscuit/x')).toBe(true)
+    expect(isBiscuitRoom('user:1')).toBe(false)
+  })
+})
+
+describe('resource types', () => {
+  it('makes one dasherized type for each native and shared type', () => {
+    expect(resourceType('github', 'pull_request')).toBe('biscuit-github-pull-request')
+    expect(resourceType('slack', 'message')).toBe('biscuit-slack-message')
+    expect(resourceType('linear', 'IssueLabel')).toBe('biscuit-linear-issue-label')
+    expect(dasherize('__Team  Member__')).toBe('team-member')
+    expect(sharedResourceType('work-item')).toBe('biscuit-work-item')
+    expect(SHARED_RESOURCE_TYPES).toEqual([
+      'biscuit-person',
+      'biscuit-message',
+      'biscuit-thread',
+      'biscuit-work-item',
+      'biscuit-repo',
+    ])
+    const ref = { connector: 'github', type: 'pull_request', id: 'a:b:c' }
+    expect(sharedResourceId(ref)).toBe('github:pull_request:a:b:c')
+    expect(parseSharedResourceId('github:pull_request:a:b:c')).toEqual(ref)
+    expect(attributeName('id')).toBe('nativeId')
+    expect(attributeName('type')).toBe('nativeType')
+    expect(attributeName('constructor')).toBe('constructor')
+  })
+
+  it('has a browser-safe build of the names with no import', () => {
+    const built = readFileSync(new URL('../dist/names.js', import.meta.url), 'utf8')
+    expect(built).not.toMatch(/\bimport\b|\brequire\(|node:|process\./)
+    expect(built).toContain('roomName')
+  })
+})
+
+describe('authorizeRoom', () => {
+  const tracker = {
+    id: 'tracker',
+    name: 'Tracker',
+    baseUrl: 'https://api.tracker.test',
+    auth: [],
+    actions: [],
+    types: [],
+  }
+  type User = { id: string; tenant?: string }
+  const caller = (user: User): Caller | undefined =>
+    user.tenant === undefined ? undefined : { tenant: user.tenant, userId: user.id }
+  const room = roomName('tenant-1', 'tracker', 'acme/app')
+  const ada: User = { id: 'ada', tenant: 'tenant-1' }
+
+  async function hook(visibility: Visibility | 'refuse' | (() => never), mode?: 'development') {
+    const h = await harness(tracker, { connection: { kind: 'install' }, ...(mode ? { mode } : {}) })
+    const errors: unknown[] = []
+    const policy =
+      visibility === undefined
+        ? undefined
+        : { filterQuery: () => (typeof visibility === 'function' ? visibility() : visibility) }
+    return {
+      errors,
+      h,
+      authorize: authorizeRoom<User>(h.biscuit, {
+        caller,
+        policy,
+        onError: error => errors.push(error),
+      }),
+    }
+  }
+
+  it('lets a caller join a room that the policy shows', async () => {
+    expect(await (await hook({})).authorize(ada, room, 'join')).toBe(true)
+    expect(await (await hook({ scopes: { tracker: 'all' } })).authorize(ada, room, 'join')).toBe(
+      true,
+    )
+    expect(
+      await (await hook({ scopes: { tracker: ['acme/app'] } })).authorize(ada, room, 'join'),
+    ).toBe(true)
+    expect(await (await hook({ connections: ['connection-1'] })).authorize(ada, room, 'join')).toBe(
+      true,
+    )
+  })
+
+  it('fails closed', async () => {
+    const cases: [Visibility | 'refuse' | (() => never), User | null, string][] = [
+      ['refuse', ada, room],
+      [{ scopes: {} }, ada, room],
+      [{ scopes: { tracker: ['acme/other'] } }, ada, room],
+      [{ scopes: { github: 'all' } }, ada, room],
+      [{ scopes: { tracker: ['all'] } }, ada, roomName('tenant-1', 'tracker')],
+      [{ connections: [] }, ada, room],
+      [{ connections: ['another'] }, ada, room],
+      [null as never, ada, room],
+      [{ scopes: 'all' as never }, ada, room],
+      [{}, null, room],
+      [{}, { id: 'x' }, room],
+      [{}, { id: 'x', tenant: '' }, room],
+      [{}, { id: 'm', tenant: 'tenant-2' }, room],
+      [{}, ada, roomName('tenant-1', 'unknown', 'acme/app')],
+      [{}, ada, 'biscuit/tenant-1/tracker:a/b'],
+      [{}, ada, 'notes:1'],
+    ]
+    for (const [visibility, user, name] of cases) {
+      const { authorize } = await hook(visibility)
+      expect(await authorize(user, name, 'join'), JSON.stringify([visibility, user, name])).toBe(
+        false,
+      )
+    }
+    const thrower = await hook(() => {
+      throw new Error('policy failed')
+    })
+    expect(await thrower.authorize(ada, room, 'join')).toBe(false)
+    expect(thrower.errors).toHaveLength(1)
+  })
+
+  it('never allows a write, also for a caller that can join', async () => {
+    const { authorize } = await hook({})
+    expect(await authorize(ada, room, 'write')).toBe(false)
+    expect(await authorize(ada, room, 'anything' as never)).toBe(false)
+  })
+
+  it('refuses with no policy, but in development mode', async () => {
+    const production = await harness(tracker, { connection: { kind: 'install' } })
+    expect(await authorizeRoom<User>(production.biscuit, { caller })(ada, room, 'join')).toBe(false)
+    const development = await harness(tracker, {
+      connection: { kind: 'install' },
+      mode: 'development',
+    })
+    expect(await authorizeRoom<User>(development.biscuit, { caller })(ada, room, 'join')).toBe(true)
+    expect(
+      await authorizeRoom<User>(development.biscuit, { caller })(
+        { id: 'm', tenant: 'tenant-2' },
+        room,
+        'join',
+      ),
+    ).toBe(false)
+  })
+
+  it('gives the other rooms to the host app', async () => {
+    const h = await harness(tracker, { connection: { kind: 'install' } })
+    const authorize = authorizeRoom<User>(h.biscuit, {
+      caller,
+      otherRooms: (_user, name, action) => name === 'notes:1' && action === 'join',
+    })
+    expect(await authorize(null, 'notes:1', 'join')).toBe(true)
+    expect(await authorize(null, 'notes:1', 'write')).toBe(false)
+    expect(await authorize(ada, room, 'join')).toBe(false)
+  })
+
+  it('reads a visibility', () => {
+    const parts = { tenant: 't', connector: 'tracker', scope: 's' }
+    expect(visibilityCovers({}, parts, [])).toBe(true)
+    expect(visibilityCovers({ connections: ['a', 'b'] }, parts, ['a'])).toBe(true)
+    expect(visibilityCovers({ connections: ['a'] }, parts, ['a', 'b'])).toBe(false)
+  })
+})

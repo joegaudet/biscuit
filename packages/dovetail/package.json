@@ -24,6 +24,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./names": {
+      "types": "./dist/names.d.ts",
+      "default": "./dist/names.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -44,7 +48,17 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
-    "@sindresorhus/is": "^8.1.0",
-    "@biscuit-ts/core": "workspace:^"
+    "@sindresorhus/is": "^8.1.0"
+  },
+  "peerDependencies": {
+    "@biscuit-ts/core": "workspace:^",
+    "@dovetail-ts/server": ">=2.0.1"
+  },
+  "devDependencies": {
+    "@biscuit-ts/core": "workspace:^",
+    "@biscuit-ts/test-support": "workspace:^",
+    "@dovetail-ts/protocol": "2.0.1",
+    "@dovetail-ts/server": "^2.0.1",
+    "vitest": "^5.0.4"
   }
 }
