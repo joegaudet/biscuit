@@ -917,6 +917,9 @@ body .site-nav :focus-visible {
 .flow-msg {
   color: var(--pico-muted-color);
 }
+.flow code {
+  overflow-wrap: anywhere;
+}
 .flow-lane {
   display: none;
   margin-bottom: 0.25rem;
@@ -933,7 +936,7 @@ body .site-nav :focus-visible {
 .flow-exits h3 {
   font-size: 1.1rem;
 }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .flow-lanes {
     display: none;
   }
