@@ -326,95 +326,88 @@
         <p>
           The web process runs the OAuth flow for each connector. The flow has three parties: the
           browser, the web process of your app, and the service (for example GitHub or Slack). Each
-          step below is in <code>@biscuit-ts/server</code> and <code>@biscuit-ts/core</code>.
+          step below is in <code>@biscuit-ts/server</code> and <code>@biscuit-ts/core</code>. Pick a
+          path, then step through it.
         </p>
-        <div class="flow-lanes" aria-hidden="true">
-          <span>Browser</span>
-          <span>Your app (web process)</span>
-          <span>The service</span>
+        <div class="seq-wrap" data-seq>
+          <div class="seq-scenarios">
+            <button type="button" data-seq-scenario="success">Success</button>
+            <button type="button" data-seq-scenario="wrong-browser">A different browser</button>
+            <button type="button" data-seq-scenario="bad-state">A bad state</button>
+            <button type="button" data-seq-scenario="refused">The person says no</button>
+            <button type="button" data-seq-scenario="upstream">The exchange fails</button>
+          </div>
+          <div class="seq-lanes" aria-hidden="true">
+            <span>Browser</span>
+            <span>Your app</span>
+            <span>The service</span>
+          </div>
+          <!-- The success path. scripts/site-sequence.test.mjs checks it against sequence.js. -->
+          <!-- prettier-ignore -->
+          <ol class="seq">
+            <li class="seq-step from-browser to-app span-2 dir-right">
+              <span class="seq-label"><span class="seq-n">1</span> POST /start</span>
+              <p class="seq-detail"><strong>The person clicks Connect.</strong> <code>&lt;BiscuitConnect&gt;</code> calls <code>POST /connections/:connector/start</code>. <code>canManageConnections</code> and <code>canSetConnectionSettings</code> check the caller.</p>
+            </li>
+            <li class="seq-step from-app to-app span-1 dir-self">
+              <span class="seq-label"><span class="seq-n">2</span> Sign the state</span>
+              <p class="seq-detail"><strong>The app signs a state.</strong> The state is signed with HMAC-SHA256 and expires after 10 minutes. It holds a one-time nonce. With PKCE, it also holds the verifier, encrypted with AES-256-GCM.</p>
+            </li>
+            <li class="seq-step from-app to-browser span-2 dir-left">
+              <span class="seq-label"><span class="seq-n">3</span> { url } and a cookie</span>
+              <p class="seq-detail"><strong>The app answers with the URL.</strong> The answer has the URL of the service. An <code>HttpOnly</code>, <code>SameSite=Lax</code> cookie binds the flow to this browser.</p>
+            </li>
+            <li class="seq-step from-browser to-service span-3 dir-right">
+              <span class="seq-label"><span class="seq-n">4</span> GET /authorize</span>
+              <p class="seq-detail"><strong>The browser goes to the service.</strong> The URL has <code>client_id</code>, <code>redirect_uri</code>, <code>scope</code> and <code>state</code>. With PKCE, it also has <code>code_challenge</code> (S256).</p>
+            </li>
+            <li class="seq-step from-service to-service span-1 dir-self">
+              <span class="seq-label"><span class="seq-n">5</span> Sign in and grant</span>
+              <p class="seq-detail"><strong>The person grants access.</strong> The person signs in to the service and grants the scopes. Biscuit does not see this page.</p>
+            </li>
+            <li class="seq-step from-service to-browser span-3 dir-left">
+              <span class="seq-label"><span class="seq-n">6</span> Redirect: code, state</span>
+              <p class="seq-detail"><strong>The service sends the browser back.</strong> The browser goes to the redirect URI of the connector, with a code and the same state.</p>
+            </li>
+            <li class="seq-step from-browser to-app span-2 dir-right">
+              <span class="seq-label"><span class="seq-n">7</span> GET /callback</span>
+              <p class="seq-detail"><strong>The browser opens the callback.</strong> The browser opens <code>GET /connections/:connector/callback</code> and sends the cookie.</p>
+            </li>
+            <li class="seq-step from-app to-app span-1 dir-self">
+              <span class="seq-label"><span class="seq-n">8</span> Check the callback</span>
+              <p class="seq-detail"><strong>The app checks the callback.</strong> The cookie must match the state. The app clears the cookie. The signature and the expiry must be valid, and the state must be for this connector. The nonce must be new.</p>
+            </li>
+            <li class="seq-step from-app to-service span-2 dir-right">
+              <span class="seq-label"><span class="seq-n">9</span> POST /token: code</span>
+              <p class="seq-detail"><strong>The app exchanges the code.</strong> The app sends the code to the token URL, server to server. With PKCE, it also sends the verifier. The browser never sees the token.</p>
+            </li>
+            <li class="seq-step from-service to-app span-2 dir-left">
+              <span class="seq-label"><span class="seq-n">10</span> Access and refresh token</span>
+              <p class="seq-detail"><strong>The service gives the tokens.</strong> The service answers with the tokens. The connector finds the account of the person.</p>
+            </li>
+            <li class="seq-step from-app to-app span-1 dir-self">
+              <span class="seq-label"><span class="seq-n">11</span> Seal and save</span>
+              <p class="seq-detail"><strong>The app saves the connection.</strong> The store seals the credentials with AES-256-GCM. A connector that syncs starts in the <code>backfill</code> state, and the worker fills the mirror.</p>
+            </li>
+            <li class="seq-step from-app to-browser span-2 dir-left">
+              <span class="seq-label"><span class="seq-n">12</span> 303 ?connection=…</span>
+              <p class="seq-detail"><strong>The browser comes back.</strong> With <code>afterConnect</code> set, the browser goes there with the id of the connection. Without it, the answer is JSON.</p>
+            </li>
+          </ol>
+          <div class="seq-controls">
+            <button type="button" class="outline" data-seq-back>Back</button>
+            <span data-seq-count aria-hidden="true"></span>
+            <button type="button" data-seq-next>Next</button>
+          </div>
+          <div class="seq-panel" aria-live="polite"></div>
         </div>
-        <ol class="flow">
-          <li class="lane-browser" style="--row: 1">
-            <span class="flow-lane">Browser</span>
-            <h3>The person clicks Connect</h3>
-            <p><code>&lt;BiscuitConnect&gt;</code> sends the request.</p>
-            <p class="flow-msg"><code>POST /connections/:connector/start</code></p>
-          </li>
-          <li class="lane-app" style="--row: 2">
-            <span class="flow-lane">Your app</span>
-            <h3>The app signs a state</h3>
-            <p>
-              <code>canManageConnections</code> and <code>canSetConnectionSettings</code> check the
-              caller. The state is signed (HMAC-SHA256) and expires after 10 minutes. It holds a
-              one-time nonce. When the connector uses PKCE, it also holds the verifier, encrypted
-              with AES-256-GCM.
-            </p>
-            <p class="flow-msg">An <code>HttpOnly</code> cookie binds the flow to this browser.</p>
-          </li>
-          <li class="lane-browser" style="--row: 3">
-            <span class="flow-lane">Browser</span>
-            <h3>The browser goes to the service</h3>
-            <p class="flow-msg">
-              <code>client_id</code>, <code>redirect_uri</code>, <code>scope</code>,
-              <code>state</code>, and <code>code_challenge</code> (S256) with PKCE
-            </p>
-          </li>
-          <li class="lane-service" style="--row: 4">
-            <span class="flow-lane">The service</span>
-            <h3>The person grants access</h3>
-            <p>The service sends the browser back with a code and the same state.</p>
-            <p class="flow-msg"><code>GET /connections/:connector/callback</code></p>
-          </li>
-          <li class="lane-app" style="--row: 5">
-            <span class="flow-lane">Your app</span>
-            <h3>The app checks the callback</h3>
-            <p>
-              The cookie must match the state. The signature and the expiry must be valid. The nonce
-              must be new: a second use of the same state stops here.
-            </p>
-          </li>
-          <li class="lane-service" style="--row: 6">
-            <span class="flow-lane">The service</span>
-            <h3>The service gives the token</h3>
-            <p>The web process sends the code, and the PKCE verifier if any, to the token URL.</p>
-            <p class="flow-msg">Server to server. The browser never sees the token.</p>
-          </li>
-          <li class="lane-app" style="--row: 7">
-            <span class="flow-lane">Your app</span>
-            <h3>The app saves the connection</h3>
-            <p>
-              The store seals the credentials with AES-256-GCM. A connector that syncs starts in the
-              <code>backfill</code> state, and the worker fills the mirror.
-            </p>
-          </li>
-          <li class="lane-browser" style="--row: 8">
-            <span class="flow-lane">Browser</span>
-            <h3>The browser comes back to your app</h3>
-            <p>
-              With <code>afterConnect</code> set, the answer is a <code>303</code> to it, with
-              <code>connection</code> or <code>error</code>. Without it, the answer is JSON.
-            </p>
-          </li>
-        </ol>
-        <div class="flow-exits">
-          <h3>Where the flow stops</h3>
-          <p>
-            With <code>afterConnect</code> set, each failure sends the browser there with an error
-            code only. The message of the service stays on the server.
-          </p>
-          <ul>
-            <li>A different browser opens the callback: <code>session_mismatch</code>.</li>
-            <li>The state is changed, expired or for a different connector.</li>
-            <li>The state was used before. A replay of the callback does nothing.</li>
-            <li>The person did not grant access, or the token exchange failed.</li>
-          </ul>
-          <p>
-            Two more paths need no redirect. A person can paste a token (<code
-              >POST /connections/:connector/token</code
-            >). When a token expires, the runtime refreshes it one time for each connection. If the
-            service refuses the refresh, the connection goes to <code>needs-reauth</code>.
-          </p>
-        </div>
+        <p class="seq-more">
+          Two more paths need no redirect. A person can paste a token (<code
+            >POST /connections/:connector/token</code
+          >). When a token expires, the runtime refreshes it one time for each connection. If the
+          service refuses the refresh, the connection goes to <code>needs-reauth</code>.
+        </p>
+        <script type="module" src="sequence.js"></script>
       </section>
 
       <section id="connectors">
