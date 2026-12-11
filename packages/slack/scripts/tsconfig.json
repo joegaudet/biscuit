@@ -1,0 +1,11 @@
+{
+  "$comment": "Typechecks and lints the codegen scripts. They are not part of the published package.",
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "types": ["node"]
+  },
+  "include": ["*.ts", "lib/*.ts"]
+}

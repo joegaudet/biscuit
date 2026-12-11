@@ -1,0 +1,54 @@
+{
+  "source": {
+    "kind": "vendor-sdk",
+    "from": "slackapi/java-slack-sdk json-logs/samples/events/TeamJoinPayload.json: the shape is the vendor sample. The values are hand-made by scripts/fixtures.ts, and the Block Kit lists and the empty placeholders are removed."
+  },
+  "body": {
+    "authorizations": [
+      { "team_id": "T0ACME", "user_id": "U0BOT", "is_bot": true, "is_enterprise_install": false }
+    ],
+    "is_ext_shared_channel": false,
+    "event_time": 1765411200,
+    "event": {
+      "type": "team_join",
+      "user": {
+        "deleted": false,
+        "tz_offset": 123,
+        "profile": {
+          "guest_expiration_ts": 123,
+          "status_expiration": 123,
+          "always_active": false,
+          "is_custom_image": false,
+          "huddle_state_expiration_ts": 123,
+          "display_name": "grace",
+          "email": "grace@acme.test",
+          "image_192": "https://avatars.example.test/U0GRACE.png"
+        },
+        "is_admin": false,
+        "is_owner": false,
+        "is_primary_owner": false,
+        "is_invited_user": false,
+        "is_restricted": false,
+        "is_ultra_restricted": false,
+        "is_bot": false,
+        "is_connector_bot": false,
+        "is_stranger": false,
+        "is_app_user": false,
+        "updated": 1765411200,
+        "has_2fa": false,
+        "is_email_confirmed": false,
+        "enterprise_user": { "is_primary_owner": false, "is_admin": false, "is_owner": false },
+        "has_files": false,
+        "is_workflow_bot": false,
+        "id": "U0GRACE",
+        "team_id": "T0ACME",
+        "name": "grace",
+        "real_name": "Grace Hopper"
+      }
+    },
+    "team_id": "T0ACME",
+    "api_app_id": "A0BISCUIT",
+    "type": "event_callback",
+    "event_id": "Ev0USER2"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "source": {
+    "kind": "vendor-sdk",
+    "from": "slackapi/java-slack-sdk json-logs/samples/events/MemberJoinedChannelPayload.json: the shape is the vendor sample. The values are hand-made by scripts/fixtures.ts, and the Block Kit lists and the empty placeholders are removed."
+  },
+  "body": {
+    "event": {
+      "type": "member_joined_channel",
+      "user": "U0GRACE",
+      "channel": "C0GENERAL",
+      "channel_type": "C",
+      "team": "T0ACME",
+      "inviter": "U0ADA",
+      "event_ts": "1765411200.001100"
+    },
+    "type": "event_callback",
+    "event_time": 1765411200,
+    "authorizations": [
+      { "team_id": "T0ACME", "user_id": "U0BOT", "is_bot": true, "is_enterprise_install": false }
+    ],
+    "is_ext_shared_channel": false,
+    "team_id": "T0ACME",
+    "api_app_id": "A0BISCUIT",
+    "event_id": "Ev0MEMBER"
+  }
+}

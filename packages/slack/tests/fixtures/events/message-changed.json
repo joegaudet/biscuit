@@ -1,0 +1,58 @@
+{
+  "source": {
+    "kind": "vendor-sdk",
+    "from": "slackapi/java-slack-sdk json-logs/samples/events/MessageChangedPayload.json: the shape is the vendor sample. The values are hand-made by scripts/fixtures.ts, and the Block Kit lists and the empty placeholders are removed."
+  },
+  "body": {
+    "authorizations": [
+      { "team_id": "T0ACME", "user_id": "U0BOT", "is_bot": true, "is_enterprise_install": false }
+    ],
+    "is_ext_shared_channel": false,
+    "event_time": 1765411200,
+    "event": {
+      "type": "message",
+      "subtype": "message_changed",
+      "hidden": false,
+      "message": {
+        "type": "message",
+        "upload": false,
+        "display_as_bot": false,
+        "hidden": false,
+        "is_locked": false,
+        "subscribed": false,
+        "is_starred": false,
+        "reply_count": 1,
+        "reply_users_count": 1,
+        "user": "U0ADA",
+        "team": "T0ACME",
+        "text": "The deploy is done and checked.",
+        "ts": "1765411200.000100",
+        "thread_ts": "1765411200.000100",
+        "latest_reply": "1765411260.000200",
+        "edited": { "user": "U0ADA", "ts": "1765411300.000000" }
+      },
+      "previous_message": {
+        "type": "message",
+        "upload": false,
+        "display_as_bot": false,
+        "hidden": false,
+        "is_locked": false,
+        "subscribed": false,
+        "is_starred": false,
+        "reply_count": 1,
+        "reply_users_count": 1,
+        "user": "U0ADA",
+        "text": "The deploy is done.",
+        "ts": "1765411200.000100"
+      },
+      "channel": "C0GENERAL",
+      "ts": "1765411300.000300",
+      "event_ts": "1765411300.000300",
+      "channel_type": "channel"
+    },
+    "team_id": "T0ACME",
+    "api_app_id": "A0BISCUIT",
+    "type": "event_callback",
+    "event_id": "Ev0CHANGED"
+  }
+}

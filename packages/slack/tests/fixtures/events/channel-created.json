@@ -1,0 +1,44 @@
+{
+  "source": {
+    "kind": "vendor-sdk",
+    "from": "slackapi/java-slack-sdk json-logs/samples/events/ChannelCreatedPayload.json: the shape is the vendor sample. The values are hand-made by scripts/fixtures.ts, and the Block Kit lists and the empty placeholders are removed."
+  },
+  "body": {
+    "event": {
+      "type": "channel_created",
+      "channel": {
+        "is_channel": true,
+        "created": 1765411200,
+        "is_shared": false,
+        "is_org_shared": false,
+        "is_group": false,
+        "is_im": false,
+        "is_mpim": false,
+        "is_private": false,
+        "is_archived": false,
+        "is_general": false,
+        "unlinked": 0,
+        "is_pending_ext_shared": false,
+        "updated": 1765411200000,
+        "is_moved": 0,
+        "is_ext_shared": false,
+        "topic": { "last_set": 12345 },
+        "purpose": { "last_set": 12345 },
+        "id": "C0NEW",
+        "name": "launch",
+        "name_normalized": "launch",
+        "creator": "U0ADA"
+      },
+      "event_ts": "1765411200.000700"
+    },
+    "type": "event_callback",
+    "event_time": 1765411200,
+    "authorizations": [
+      { "team_id": "T0ACME", "user_id": "U0BOT", "is_bot": true, "is_enterprise_install": false }
+    ],
+    "is_ext_shared_channel": false,
+    "team_id": "T0ACME",
+    "api_app_id": "A0BISCUIT",
+    "event_id": "Ev0CHANNEL1"
+  }
+}

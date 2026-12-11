@@ -1,0 +1,41 @@
+{
+  "source": {
+    "kind": "vendor-sdk",
+    "from": "slackapi/java-slack-sdk json-logs/samples/events/MessageDeletedPayload.json: the shape is the vendor sample. The values are hand-made by scripts/fixtures.ts, and the Block Kit lists and the empty placeholders are removed."
+  },
+  "body": {
+    "authorizations": [
+      { "team_id": "T0ACME", "user_id": "U0BOT", "is_bot": true, "is_enterprise_install": false }
+    ],
+    "is_ext_shared_channel": false,
+    "event_time": 1765411200,
+    "event": {
+      "type": "message",
+      "subtype": "message_deleted",
+      "hidden": false,
+      "previous_message": {
+        "type": "message",
+        "upload": false,
+        "display_as_bot": false,
+        "hidden": false,
+        "is_locked": false,
+        "subscribed": false,
+        "is_starred": false,
+        "reply_count": 123,
+        "reply_users_count": 123,
+        "user": "U0GRACE",
+        "text": "Thanks!",
+        "ts": "1765411260.000200",
+        "thread_ts": "1765411200.000100"
+      },
+      "channel": "C0GENERAL",
+      "deleted_ts": "1765411260.000200",
+      "ts": "1765411400.000400",
+      "event_ts": "1765411400.000400"
+    },
+    "team_id": "T0ACME",
+    "api_app_id": "A0BISCUIT",
+    "type": "event_callback",
+    "event_id": "Ev0DELETED"
+  }
+}

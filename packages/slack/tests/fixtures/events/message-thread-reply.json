@@ -1,0 +1,29 @@
+{
+  "source": {
+    "kind": "vendor-sdk",
+    "from": "slackapi/java-slack-sdk json-logs/samples/events/MessagePayload.json: the shape is the vendor sample. The values are hand-made by scripts/fixtures.ts, and the Block Kit lists and the empty placeholders are removed."
+  },
+  "body": {
+    "authorizations": [
+      { "team_id": "T0ACME", "user_id": "U0BOT", "is_bot": true, "is_enterprise_install": false }
+    ],
+    "is_ext_shared_channel": false,
+    "event_time": 1765411200,
+    "event": {
+      "type": "message",
+      "channel": "C0GENERAL",
+      "user": "U0GRACE",
+      "team": "T0ACME",
+      "text": "Thanks!",
+      "ts": "1765411260.000200",
+      "thread_ts": "1765411200.000100",
+      "parent_user_id": "U0ADA",
+      "event_ts": "1765411260.000200",
+      "channel_type": "channel"
+    },
+    "team_id": "T0ACME",
+    "api_app_id": "A0BISCUIT",
+    "type": "event_callback",
+    "event_id": "Ev0REPLY"
+  }
+}
