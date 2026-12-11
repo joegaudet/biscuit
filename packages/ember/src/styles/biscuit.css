@@ -1,0 +1,368 @@
+/*
+ * The optional styles of @biscuit-ts/ember. Import them one time:
+ *
+ *   import '@biscuit-ts/ember/styles/biscuit.css'
+ *
+ * Each value is a custom property on `.biscuit`. Set the properties to theme the components.
+ * Do not import the file to style the class names yourself. No rule here needs a design system.
+ */
+.biscuit {
+  --biscuit-font: inherit;
+  --biscuit-text: #1f2328;
+  --biscuit-muted: #57606a;
+  --biscuit-surface: #ffffff;
+  --biscuit-surface-alt: #f6f8fa;
+  --biscuit-border: #8c959f;
+  --biscuit-accent: #0550ae;
+  --biscuit-accent-text: #ffffff;
+  --biscuit-danger: #a40e26;
+  --biscuit-danger-surface: #fff0f0;
+  --biscuit-warning: #7d4e00;
+  --biscuit-warning-surface: #fff8e1;
+  --biscuit-ok: #116329;
+  --biscuit-radius: 6px;
+  --biscuit-gap: 0.5rem;
+  --biscuit-focus: 2px solid var(--biscuit-accent);
+
+  color: var(--biscuit-text);
+  font-family: var(--biscuit-font);
+  line-height: 1.5;
+}
+
+.biscuit :focus-visible,
+.biscuit:focus-visible {
+  outline: var(--biscuit-focus);
+  outline-offset: 2px;
+}
+
+.biscuit-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Shared parts */
+.biscuit-button {
+  font: inherit;
+  color: var(--biscuit-text);
+  background: var(--biscuit-surface);
+  border: 1px solid var(--biscuit-border);
+  border-radius: var(--biscuit-radius);
+  padding: 0.25rem 0.75rem;
+  min-height: 2rem;
+  cursor: pointer;
+}
+.biscuit-button--primary {
+  color: var(--biscuit-accent-text);
+  background: var(--biscuit-accent);
+  border-color: var(--biscuit-accent);
+}
+.biscuit-button--danger {
+  color: var(--biscuit-accent-text);
+  background: var(--biscuit-danger);
+  border-color: var(--biscuit-danger);
+}
+.biscuit-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.biscuit-label {
+  display: block;
+  font-weight: 600;
+}
+.biscuit-input {
+  font: inherit;
+  color: var(--biscuit-text);
+  background: var(--biscuit-surface);
+  border: 1px solid var(--biscuit-border);
+  border-radius: var(--biscuit-radius);
+  padding: 0.25rem 0.5rem;
+  min-height: 2rem;
+  max-width: 100%;
+}
+
+.biscuit-notice:empty,
+.biscuit-error:empty {
+  display: none;
+}
+.biscuit-notice {
+  color: var(--biscuit-ok);
+}
+.biscuit-error {
+  color: var(--biscuit-danger);
+}
+.biscuit-state {
+  color: var(--biscuit-muted);
+}
+.biscuit-state--error {
+  color: var(--biscuit-danger);
+}
+
+.biscuit-kind,
+.biscuit-status {
+  display: inline-block;
+  font-size: 0.875em;
+  border: 1px solid var(--biscuit-border);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+}
+.biscuit-status[data-biscuit-status='needs-reauth'],
+.biscuit-status[data-biscuit-status='degraded'] {
+  color: var(--biscuit-warning);
+  background: var(--biscuit-warning-surface);
+  border-style: dashed;
+}
+.biscuit-status[data-biscuit-status='removed'] {
+  text-decoration: line-through;
+}
+
+.biscuit-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.biscuit-link {
+  color: var(--biscuit-accent);
+  text-decoration: underline;
+}
+
+.biscuit-fields,
+.biscuit-approval__facts {
+  margin: 0;
+}
+.biscuit-fields__row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 12rem) 1fr;
+  gap: var(--biscuit-gap);
+  padding: 0.125rem 0;
+}
+.biscuit-fields__row dt {
+  color: var(--biscuit-muted);
+  overflow-wrap: anywhere;
+}
+.biscuit-fields__row dd {
+  margin: 0;
+  min-width: 0;
+}
+.biscuit-fields__value--structured .biscuit-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+}
+
+.biscuit-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.biscuit-table caption {
+  text-align: start;
+  font-weight: 600;
+}
+.biscuit-table th,
+.biscuit-table td {
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--biscuit-border);
+  padding: 0.25rem 0.5rem;
+}
+
+/* Connect flow */
+.biscuit-connect__connectors,
+.biscuit-connect__connections,
+.biscuit-approvals__list,
+.biscuit-work-item__labels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.biscuit-connect__connector {
+  border: 1px solid var(--biscuit-border);
+  border-radius: var(--biscuit-radius);
+  background: var(--biscuit-surface);
+  padding: 0.75rem;
+  margin-block: var(--biscuit-gap);
+}
+.biscuit-connect__name {
+  margin: 0;
+}
+.biscuit-connect__description,
+.biscuit-connect__none,
+.biscuit-connect__managed {
+  color: var(--biscuit-muted);
+  margin: 0.25rem 0;
+}
+.biscuit-connect__connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--biscuit-gap);
+  padding: 0.25rem 0;
+}
+.biscuit-connect__account {
+  font-weight: 600;
+}
+.biscuit-connect__actions,
+.biscuit-connect__auths,
+.biscuit-connect__token,
+.biscuit-approval__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--biscuit-gap);
+}
+.biscuit-connect__actions {
+  margin-inline-start: auto;
+}
+.biscuit-confirm {
+  flex-basis: 100%;
+  border: 2px solid var(--biscuit-danger);
+  border-radius: var(--biscuit-radius);
+  background: var(--biscuit-danger-surface);
+  padding: 0.5rem;
+}
+.biscuit-confirm__text {
+  margin: 0 0 var(--biscuit-gap);
+}
+
+/* Sync status */
+.biscuit-sync__lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--biscuit-gap);
+  list-style: none;
+  margin: var(--biscuit-gap) 0;
+  padding: 0;
+}
+.biscuit-sync__step {
+  color: var(--biscuit-muted);
+  border: 1px solid var(--biscuit-border);
+  border-radius: var(--biscuit-radius);
+  padding: 0 0.5rem;
+}
+.biscuit-sync__step--current {
+  color: var(--biscuit-text);
+  font-weight: 700;
+  border-width: 2px;
+  border-color: var(--biscuit-accent);
+}
+/* A mark that does not depend on colour. */
+.biscuit-sync__step--current::before {
+  content: '▸ ';
+}
+.biscuit-sync__hint {
+  margin-inline-start: var(--biscuit-gap);
+}
+.biscuit-sync__progress {
+  width: 100%;
+}
+.biscuit-sync__issue--failed {
+  color: var(--biscuit-danger);
+}
+.biscuit-sync__issue--rate-limited {
+  color: var(--biscuit-warning);
+}
+.biscuit-sync__polling {
+  color: var(--biscuit-muted);
+}
+
+/* Approval card */
+.biscuit-approval {
+  border: 1px solid var(--biscuit-border);
+  border-radius: var(--biscuit-radius);
+  background: var(--biscuit-surface);
+  padding: 0.75rem;
+  margin-block: var(--biscuit-gap);
+}
+/* The risk shows in the border style and in the text, not only in a colour. */
+.biscuit-approval--destructive {
+  border: 3px double var(--biscuit-danger);
+}
+.biscuit-approval--public {
+  border: 2px dashed var(--biscuit-warning);
+}
+.biscuit-approval__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--biscuit-gap);
+}
+.biscuit-approval__title,
+.biscuit-approval__subtitle {
+  margin: 0;
+}
+.biscuit-approval__subtitle {
+  margin-block-start: var(--biscuit-gap);
+}
+.biscuit-risk {
+  margin: 0;
+  font-weight: 600;
+  border: 1px solid var(--biscuit-border);
+  border-radius: var(--biscuit-radius);
+  padding: 0 0.5rem;
+}
+.biscuit-risk--destructive {
+  color: var(--biscuit-danger);
+  background: var(--biscuit-danger-surface);
+  border: 2px solid var(--biscuit-danger);
+  text-transform: uppercase;
+}
+.biscuit-risk--public {
+  color: var(--biscuit-warning);
+  background: var(--biscuit-warning-surface);
+  border: 2px dashed var(--biscuit-warning);
+}
+.biscuit-approval__warning {
+  color: var(--biscuit-text);
+  background: var(--biscuit-warning-surface);
+  border-inline-start: 4px solid var(--biscuit-warning);
+  padding: 0.25rem 0.5rem;
+}
+.biscuit-approval--destructive .biscuit-approval__warning {
+  background: var(--biscuit-danger-surface);
+  border-inline-start-color: var(--biscuit-danger);
+}
+.biscuit-approval__real {
+  font-weight: 600;
+}
+.biscuit-approval__outcome {
+  background: var(--biscuit-surface-alt);
+  border-radius: var(--biscuit-radius);
+  padding: 0.25rem 0.5rem;
+}
+
+/* Records */
+.biscuit-record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--biscuit-gap);
+}
+.biscuit-record__title {
+  font-weight: 600;
+}
+.biscuit-record__meta {
+  color: var(--biscuit-muted);
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--biscuit-gap);
+}
+.biscuit-person__avatar {
+  border-radius: 50%;
+}
+.biscuit-work-item__labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.biscuit-message__body,
+.biscuit-work-item__body {
+  flex-basis: 100%;
+  margin: 0;
+}

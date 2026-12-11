@@ -1,0 +1,100 @@
+{
+  "name": "@biscuit-ts/ember",
+  "version": "0.0.0",
+  "description": "Biscuit in Ember: reactive resources, the connect flow, the sync status panel and the approval card.",
+  "keywords": [
+    "ember-addon",
+    "ember",
+    "biscuit",
+    "ember-workbench",
+    "connectors",
+    "agents"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/biscuit.git",
+    "directory": "packages/ember"
+  },
+  "homepage": "https://ember-workbench.dev/biscuit/",
+  "bugs": "https://github.com/joegaudet/biscuit/issues",
+  "exports": {
+    ".": {
+      "types": "./declarations/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./services/biscuit": {
+      "types": "./declarations/services/biscuit.d.ts",
+      "default": "./dist/services/biscuit.js"
+    },
+    "./styles/biscuit.css": "./dist/styles/biscuit.css",
+    "./_app_/*": "./dist/_app_/*.js",
+    "./addon-main.js": "./addon-main.cjs"
+  },
+  "typesVersions": {
+    "*": {
+      "*": [
+        "declarations/*"
+      ]
+    }
+  },
+  "files": [
+    "addon-main.cjs",
+    "declarations",
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rollup --config",
+    "typecheck": "ember-tsc --noEmit"
+  },
+  "dependencies": {
+    "@biscuit-ts/core": "workspace:^",
+    "@biscuit-ts/server": "workspace:^",
+    "@biscuit-ts/worker": "workspace:^",
+    "@ember/test-waiters": "^4.1.2",
+    "@embroider/addon-shim": "^1.10.3",
+    "@sindresorhus/is": "^8.1.0",
+    "decorator-transforms": "^2.4.0",
+    "ember-modifier": "^4.3.0"
+  },
+  "peerDependencies": {
+    "ember-source": ">= 6.12.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "ember": {
+    "edition": "octane"
+  },
+  "ember-addon": {
+    "version": 2,
+    "type": "addon",
+    "main": "addon-main.cjs",
+    "app-js": {
+      "./services/biscuit.js": "./dist/_app_/services/biscuit.js"
+    }
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.13",
+    "@babel/plugin-transform-typescript": "^7.29.15",
+    "@babel/runtime": "^7.29.15",
+    "@ember/library-tsconfig": "^3.0.0",
+    "@embroider/addon-dev": "^8.5.0",
+    "@glimmer/component": "^2.2.1",
+    "@glimmer/tracking": "^1.1.2",
+    "@glint/ember-tsc": "^1.14.4",
+    "@glint/template": "^1.11.1",
+    "@rollup/plugin-babel": "^7.1.0",
+    "babel-plugin-ember-template-compilation": "^4.0.1",
+    "ember-source": "~7.3.1",
+    "rollup": "^4.68.7",
+    "typescript": "~6.0.3"
+  }
+}
