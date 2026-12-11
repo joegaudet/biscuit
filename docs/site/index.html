@@ -74,6 +74,7 @@
         <ul>
           <li class="wide-only"><a href="#why">Why</a></li>
           <li class="wide-only"><a href="#how">How it works</a></li>
+          <li class="wide-only"><a href="#oauth">OAuth</a></li>
           <li><a href="#connectors">Connectors</a></li>
           <li class="wide-only"><a href="#packages">Packages</a></li>
           <li><a href="guide/">Guide</a></li>
@@ -317,6 +318,103 @@
             </p>
           </li>
         </ol>
+      </section>
+
+      <section id="oauth">
+        <p class="eyebrow">OAuth</p>
+        <h2>How a person connects a service</h2>
+        <p>
+          The web process runs the OAuth flow for each connector. The flow has three parties: the
+          browser, the web process of your app, and the service (for example GitHub or Slack). Each
+          step below is in <code>@biscuit-ts/server</code> and <code>@biscuit-ts/core</code>.
+        </p>
+        <div class="flow-lanes" aria-hidden="true">
+          <span>Browser</span>
+          <span>Your app (web process)</span>
+          <span>The service</span>
+        </div>
+        <ol class="flow">
+          <li class="lane-browser" style="--row: 1">
+            <span class="flow-lane">Browser</span>
+            <h3>The person clicks Connect</h3>
+            <p><code>&lt;BiscuitConnect&gt;</code> sends the request.</p>
+            <p class="flow-msg"><code>POST /connections/:connector/start</code></p>
+          </li>
+          <li class="lane-app" style="--row: 2">
+            <span class="flow-lane">Your app</span>
+            <h3>The app signs a state</h3>
+            <p>
+              <code>canManageConnections</code> and <code>canSetConnectionSettings</code> check the
+              caller. The state is signed (HMAC-SHA256) and expires after 10 minutes. It holds a
+              one-time nonce. When the connector uses PKCE, it also holds the verifier, encrypted
+              with AES-256-GCM.
+            </p>
+            <p class="flow-msg">An <code>HttpOnly</code> cookie binds the flow to this browser.</p>
+          </li>
+          <li class="lane-browser" style="--row: 3">
+            <span class="flow-lane">Browser</span>
+            <h3>The browser goes to the service</h3>
+            <p class="flow-msg">
+              <code>client_id</code>, <code>redirect_uri</code>, <code>scope</code>,
+              <code>state</code>, and <code>code_challenge</code> (S256) with PKCE
+            </p>
+          </li>
+          <li class="lane-service" style="--row: 4">
+            <span class="flow-lane">The service</span>
+            <h3>The person grants access</h3>
+            <p>The service sends the browser back with a code and the same state.</p>
+            <p class="flow-msg"><code>GET /connections/:connector/callback</code></p>
+          </li>
+          <li class="lane-app" style="--row: 5">
+            <span class="flow-lane">Your app</span>
+            <h3>The app checks the callback</h3>
+            <p>
+              The cookie must match the state. The signature and the expiry must be valid. The nonce
+              must be new: a second use of the same state stops here.
+            </p>
+          </li>
+          <li class="lane-service" style="--row: 6">
+            <span class="flow-lane">The service</span>
+            <h3>The service gives the token</h3>
+            <p>The web process sends the code, and the PKCE verifier if any, to the token URL.</p>
+            <p class="flow-msg">Server to server. The browser never sees the token.</p>
+          </li>
+          <li class="lane-app" style="--row: 7">
+            <span class="flow-lane">Your app</span>
+            <h3>The app saves the connection</h3>
+            <p>
+              The store seals the credentials with AES-256-GCM. A connector that syncs starts in the
+              <code>backfill</code> state, and the worker fills the mirror.
+            </p>
+          </li>
+          <li class="lane-browser" style="--row: 8">
+            <span class="flow-lane">Browser</span>
+            <h3>The browser comes back to your app</h3>
+            <p>
+              With <code>afterConnect</code> set, the answer is a <code>303</code> to it, with
+              <code>connection</code> or <code>error</code>. Without it, the answer is JSON.
+            </p>
+          </li>
+        </ol>
+        <div class="flow-exits">
+          <h3>Where the flow stops</h3>
+          <p>
+            With <code>afterConnect</code> set, each failure sends the browser there with an error
+            code only. The message of the service stays on the server.
+          </p>
+          <ul>
+            <li>A different browser opens the callback: <code>session_mismatch</code>.</li>
+            <li>The state is changed, expired or for a different connector.</li>
+            <li>The state was used before. A replay of the callback does nothing.</li>
+            <li>The person did not grant access, or the token exchange failed.</li>
+          </ul>
+          <p>
+            Two more paths need no redirect. A person can paste a token (<code
+              >POST /connections/:connector/token</code
+            >). When a token expires, the runtime refreshes it one time for each connection. If the
+            service refuses the refresh, the connection goes to <code>needs-reauth</code>.
+          </p>
+        </div>
       </section>
 
       <section id="connectors">
@@ -616,6 +714,74 @@ pnpm build</code></pre>
           Read the <a href="guide/">guide</a> for the setup of the two processes. The source and the
           plan are on <a href="https://github.com/joegaudet/biscuit">GitHub</a>.
         </p>
+      </section>
+
+      <section id="screens">
+        <p class="eyebrow">Screens</p>
+        <h2>What a person sees</h2>
+        <p>
+          These are screenshots of the real Ember components in the
+          <a href="guide/">guide</a>. In the guide, the services are fake and a script plays the
+          agent.
+        </p>
+        <div class="screens">
+          <figure>
+            <img
+              src="images/screen-connect.webp"
+              alt="The BiscuitConnect component. GitHub and Slack each have one connection, buttons that start OAuth as a person or as a bot, and a form for a token."
+              width="665"
+              height="1053"
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption>
+              <code>&lt;BiscuitConnect&gt;</code>: the buttons start the OAuth flow above. The token
+              forms connect with a pasted token.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="images/screen-links.webp"
+              alt="Two cards from the mirror. GitHub pull request 42 is linked to a Slack message that has the URL of the pull request. The relation is mentions."
+              width="705"
+              height="667"
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption>
+              The link pass joins a pull request and a Slack message. Marquetry shows the cards that
+              the agent asked for.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="images/screen-approval.webp"
+              alt="The BiscuitApproval card for slack.chat.postMessage, with the risk Public, the account, the input, and the buttons Approve and run, and Reject."
+              width="705"
+              height="1099"
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption>
+              The policy answered <code>ask</code>, so the public write waits. Nothing runs before a
+              person approves it.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="images/screen-approved.webp"
+              alt="The Slack channel in the mirror after the approval. It holds the first message and the new message of the agent."
+              width="705"
+              height="354"
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption>
+              After the approval, the action runs against the fake Slack. The mirror holds the new
+              message.
+            </figcaption>
+          </figure>
+        </div>
       </section>
 
       <!-- WI-30: this section points to the demo page of the guide. The demo is a simulation
