@@ -5,3 +5,7 @@ packages:
 
 allowBuilds:
   esbuild: true
+
+minimumReleaseAgeExclude:
+  - '@anthropic-ai/sdk@1.20.0'
+  - '@switchyard-ts/core@0.8.1'
