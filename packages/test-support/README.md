@@ -174,7 +174,7 @@ const service = fakeService({
   openapi, // optional: an OpenAPI 3 or Swagger 2 document
   openapiIgnore: ['/health'], // paths that the OpenAPI check skips
   graphqlSchema, // optional: SDL text or a GraphQLSchema
-  graphqlPath: '/graphql', // default
+  graphqlPath: '/graphql', // default; an absolute URL names an endpoint outside the base path
 })
 ```
 
@@ -187,9 +187,16 @@ service
   .on('POST', '/issues', request => reply(request.body, { status: 201 }))
   .on('DELETE', '/issues/{id}') // no answer: 204
   .on('POST', 'https://acme.test/oauth/token', { access_token: 'fake' }) // another origin
+  .on('POST', 'https://api.acme.test/oauth/token', { access_token: 'fake' }) // outside /v1
 ```
 
-- A path is below the base URL. An absolute URL names another origin.
+- A path is below the base URL. With the base URL `https://api.acme.test/v1`, the route
+  `/issues` answers `https://api.acme.test/v1/issues` only.
+- An absolute URL matches its whole path. Use it for another origin. Use it also for a path of
+  the base origin that is outside the base path, for example a token URL.
+- `requestsTo(method, path)` takes the same two forms.
+- GitHub Enterprise Server has REST at `/api/v3` and GraphQL at `/api/graphql`. Set
+  `graphqlPath: 'https://ghe.test/api/graphql'` with the base URL `https://ghe.test/api/v3`.
 - `{name}` matches one path part. `{name+}` matches the rest of the path. A `RegExp` also works.
 - The method `'*'` matches each method.
 - The route that you add last wins. So a test can replace a default route.
@@ -334,7 +341,12 @@ h.verify()
 | `verify()`                  | `service.verify()`.                                                                           |
 
 Other options: `service`, `serviceOptions`, `settings`, `tenant`, `userId`, `credentials`,
-`connections`, `otherConnectors`, `store`, `now`, `mode`.
+`connections`, `otherConnectors`, `store`, `now`, `mode`, `http`.
+
+No HTTP client of the harness waits before a retry: `harness` passes
+`http: { sleep: async () => undefined }` to `createBiscuit`. So a retry in `biscuit.run` costs
+no time. Pass `http: { sleep, maxRetries, baseDelayMs, maxDelayMs }` to change it. A wait that
+is longer than `maxDelayMs` (30 seconds) still fails at once with `RATE_LIMITED`.
 
 The fake values are `FAKE_ACCESS_TOKEN`, `FAKE_REFRESH_TOKEN`, `FAKE_REFRESHED_TOKEN` and
 `DEFAULT_SECRETS`. They belong to no service.

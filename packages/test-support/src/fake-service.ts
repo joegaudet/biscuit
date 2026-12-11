@@ -83,7 +83,11 @@ export interface FakeServiceOptions {
   readonly openapiIgnore?: readonly (string | RegExp)[]
   /** GraphQL SDL text, or a `GraphQLSchema`. Documents and fixture data are checked against it. */
   readonly graphqlSchema?: unknown
-  /** The path of the GraphQL endpoint below the base URL. Default `/graphql`. */
+  /**
+   * The path of the GraphQL endpoint below the base URL. Default `/graphql`. An absolute URL
+   * names an endpoint outside the base path, for example `https://ghe.test/api/graphql` with
+   * the base URL `https://ghe.test/api/v3`.
+   */
   readonly graphqlPath?: string
 }
 
@@ -98,7 +102,10 @@ export interface FakeService {
   readonly unmatched: FakeRequest[]
   /** What did not match the OpenAPI document or the GraphQL schema. */
   readonly violations: string[]
-  /** Adds a route. A path is below the base URL. An absolute URL names another origin. */
+  /**
+   * Adds a route. A path is below the base URL. An absolute URL matches its whole path: use it
+   * for another origin, and for a path of the base origin that is outside the base path.
+   */
   on(method: HttpMethod | '*', path: string | RegExp, answer?: FakeAnswer): FakeService
   /** Adds a GraphQL route for an operation name or a root field. */
   graphql(operationOrField: string, answer: GraphqlHandler | Fixture | object): FakeService
@@ -110,7 +117,7 @@ export interface FakeService {
   rateLimited(options?: Omit<SimulatedFailure, 'status'> & { retryAfter?: number }): FakeService
   /** The next `times` requests get a 5xx (default 503) with `Retry-After: 0`. */
   serverError(options?: Partial<SimulatedFailure>): FakeService
-  /** The requests of a method and a route pattern or path. */
+  /** The requests of a method and a route pattern or path. It takes what `on` takes. */
   requestsTo(method: HttpMethod | '*', path: string | RegExp): FakeRequest[]
   /** The requests that carry one of the secrets, or an `Authorization` header, to another origin. */
   authLeaks(secrets?: readonly string[], allowedOrigins?: readonly string[]): FakeRequest[]
@@ -126,6 +133,8 @@ interface Route {
   readonly method: string
   readonly label: string
   readonly origin: string
+  /** `true`: the route was given as an absolute URL. It matches the whole path of the URL. */
+  readonly absolute: boolean
   readonly match: (pathname: string) => Record<string, string> | undefined
   readonly answer: FakeAnswer | undefined
 }
@@ -314,6 +323,17 @@ export function fakeService(options: FakeServiceOptions): FakeService {
     )
   }
 
+  const graphqlUrl = /^https?:\/\//i.test(graphqlPath) ? new URL(graphqlPath) : undefined
+
+  /** `true` when the URL is the GraphQL endpoint of the service. */
+  function atGraphql(url: URL): boolean {
+    if (graphqlUrl) {
+      const trim = (pathname: string): string => pathname.replace(/\/+$/, '')
+      return url.origin === graphqlUrl.origin && trim(url.pathname) === trim(graphqlUrl.pathname)
+    }
+    return underBase(url) && relativePath(url) === graphqlPath
+  }
+
   function makeRoute(method: string, path: string | RegExp, answer?: FakeAnswer): Route {
     if (isString(path) && /^https?:\/\//i.test(path)) {
       const url = new URL(path)
@@ -322,6 +342,7 @@ export function fakeService(options: FakeServiceOptions): FakeService {
         method,
         label: `${method} ${url.origin}${pattern}`,
         origin: url.origin,
+        absolute: true,
         match: pathMatcher(pattern),
         answer,
       }
@@ -331,9 +352,21 @@ export function fakeService(options: FakeServiceOptions): FakeService {
       method,
       label: `${method} ${isString(path) ? path : String(path)}`,
       origin: base.origin,
+      absolute: false,
       match: pathname => matcher(pathname),
       answer,
     }
+  }
+
+  /**
+   * The path values when the route matches the URL. A route with a relative path matches below
+   * the base path only. A route with an absolute URL matches the whole path, so it also names a
+   * path of the base origin outside the base path (`/api/graphql` beside `/api/v3`).
+   */
+  function routeParams(route: Route, url: URL): Record<string, string> | undefined {
+    if (route.origin !== url.origin) return undefined
+    if (route.absolute) return route.match(url.pathname)
+    return underBase(url) ? route.match(relativePath(url)) : undefined
   }
 
   function findRoute(
@@ -344,10 +377,7 @@ export function fakeService(options: FakeServiceOptions): FakeService {
     for (let index = routes.length - 1; index >= 0; index -= 1) {
       const route = routes[index]
       if (!route || (route.method !== '*' && route.method !== method)) continue
-      if (route.origin !== url.origin) continue
-      const sameBase = route.origin === base.origin
-      if (sameBase && !underBase(url)) continue
-      const params = route.match(sameBase ? relativePath(url) : url.pathname)
+      const params = routeParams(route, url)
       if (params) return { route, params }
     }
     return undefined
@@ -362,7 +392,7 @@ export function fakeService(options: FakeServiceOptions): FakeService {
         target.origin === url.origin && pathMatcher(target.pathname)(url.pathname) !== undefined
       )
     }
-    return url.origin === base.origin && pathMatcher(failure.path)(relativePath(url)) !== undefined
+    return underBase(url) && pathMatcher(failure.path)(relativePath(url)) !== undefined
   }
 
   function takeFailure(method: string, url: URL): SimulatedFailure | undefined {
@@ -437,8 +467,7 @@ export function fakeService(options: FakeServiceOptions): FakeService {
 
     const found = findRoute(method, url)
     const failure = takeFailure(method, url)
-    const viaGraphql =
-      !failure && !found && graphql !== undefined && underBase(url) && path === graphqlPath
+    const viaGraphql = !failure && !found && graphql !== undefined && atGraphql(url)
     const request: FakeRequest = {
       method,
       url,
@@ -555,9 +584,7 @@ export function fakeService(options: FakeServiceOptions): FakeService {
       const route = makeRoute(method, path)
       return requests.filter(request => {
         if (route.method !== '*' && route.method !== request.method) return false
-        if (route.origin !== request.url.origin) return false
-        const pathname = route.origin === base.origin ? request.path : request.url.pathname
-        return route.match(pathname) !== undefined
+        return routeParams(route, request.url) !== undefined
       })
     },
     authLeaks(secrets = [], allowedOrigins = []) {
@@ -584,7 +611,7 @@ export function fakeService(options: FakeServiceOptions): FakeService {
     verify() {
       const problems = [
         ...unmatched.map(request =>
-          request.graphql && request.path === graphqlPath
+          request.graphql && atGraphql(request.url)
             ? `No route for GraphQL ${request.graphql.operationName ?? request.graphql.field}`
             : `No route for ${describeRequest(request)}`,
         ),

@@ -6,6 +6,7 @@ import {
   createHttpClient,
   memoryStore,
   type Biscuit,
+  type BiscuitOptions,
   type Caller,
   type Change,
   type Connection,
@@ -70,6 +71,11 @@ export interface HarnessOptions {
   readonly store?: Store
   readonly now?: () => Date
   readonly mode?: 'production' | 'development'
+  /**
+   * The retry settings of the HTTP clients of the runtime. Default: `sleep` does not wait, so a
+   * retry in `biscuit.run` costs no time. Pass your own `sleep` to see the waits.
+   */
+  readonly http?: BiscuitOptions['http']
 }
 
 export interface SyncRun {
@@ -106,8 +112,8 @@ export interface Harness {
   /** The secrets that the harness gives the connector. */
   readonly secrets: Readonly<Record<string, string>>
   /**
-   * A sync context of a connection. Its HTTP client does not wait before a retry.
-   * `biscuit.run` uses the client of the runtime, which does wait.
+   * A sync context of a connection. Its HTTP client does not wait before a retry. The client
+   * of the runtime (`biscuit.run`) does not wait either, unless `options.http.sleep` is set.
    */
   context(connection?: Connection): SyncContext
   /** Runs an action and returns its output. Throws when the policy asks a person. */
@@ -191,6 +197,8 @@ export async function harness(
 
   const policy = options.policy === null ? undefined : (options.policy ?? allowAll())
   const biscuit = createBiscuit({
+    // A retry of the runtime does not wait, unless the test asks for it.
+    http: { sleep: async () => undefined, ...options.http },
     connectors: [connector, ...(options.otherConnectors ?? [])],
     store,
     secrets: async (id, name) => (id === connector.id ? secrets[name] : undefined),
@@ -220,6 +228,7 @@ export async function harness(
         credentials: () => biscuit.connections.credentials(connection),
         fetch: service.fetch,
         sleep: async () => undefined,
+        ...options.http,
         ...(options.now ? { now: options.now } : {}),
       }),
     }

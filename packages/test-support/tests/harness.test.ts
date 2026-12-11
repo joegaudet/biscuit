@@ -173,3 +173,31 @@ describe('signWebhook', () => {
     })
   })
 })
+
+describe('harness retries', () => {
+  it('does not wait before a retry of biscuit.run', async () => {
+    const h = await harness(widgets(), { routes, secrets })
+    h.service.fail({ status: 503, times: 2 }) // No `Retry-After`: the client backs off.
+    const started = Date.now()
+    expect(await h.run('widgets.items.get', { id: '2' })).toMatchObject({ title: 'Widget 2' })
+    expect(Date.now() - started).toBeLessThan(400)
+    expect(h.service.requests).toHaveLength(3)
+  })
+
+  it('uses the http options of the test', async () => {
+    const waits: number[] = []
+    const h = await harness(widgets(), {
+      routes,
+      secrets,
+      http: {
+        baseDelayMs: 3,
+        sleep: async ms => {
+          waits.push(ms)
+        },
+      },
+    })
+    h.service.fail({ status: 503, times: 2 })
+    await h.run('widgets.items.get', { id: '2' })
+    expect(waits).toEqual([3, 6])
+  })
+})

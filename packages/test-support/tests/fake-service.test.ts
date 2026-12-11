@@ -95,6 +95,76 @@ describe('fakeService routes', () => {
   })
 })
 
+describe('a base URL with a path', () => {
+  // The cases of the bug: an absolute route of the base origin never matched, and neither did
+  // `requestsTo`, when the base URL had a path.
+  it('matches an absolute route of the base origin, below the base path', async () => {
+    const service = fakeService({ baseUrl: BASE })
+    service.on('GET', `${BASE}/items/{id}`, request => ({ id: request.params.id }))
+    const response = await service.fetch(`${BASE}/items/7`)
+    expect(await response.json()).toEqual({ id: '7' })
+    expect(service.requestsTo('GET', `${BASE}/items/{id}`)).toHaveLength(1)
+    expect(service.requestsTo('GET', '/items/{id}')).toHaveLength(1)
+    expect(service.requestsTo('GET', `${BASE}/items/7`)[0]?.route).toBe(
+      'GET https://api.widgets.test/v1/items/{id}',
+    )
+    service.verify()
+  })
+
+  it('matches an absolute route of the base origin outside the base path', async () => {
+    const service = fakeService({ baseUrl: BASE })
+    service.on('POST', 'https://api.widgets.test/oauth/token', { access_token: 'x' })
+    service.on('GET', '/items', [])
+    const token = await service.fetch('https://api.widgets.test/oauth/token', { method: 'POST' })
+    expect(await token.json()).toEqual({ access_token: 'x' })
+    expect(service.requestsTo('POST', 'https://api.widgets.test/oauth/token')).toHaveLength(1)
+    // A relative route stays below the base path: `/oauth/token` is `/v1/oauth/token`.
+    expect(service.requestsTo('POST', '/oauth/token')).toEqual([])
+    // And a relative route does not answer a path outside the base path.
+    expect((await service.fetch('https://api.widgets.test/items')).status).toBe(404)
+    expect(service.requestsTo('GET', '/items')).toEqual([])
+    expect(service.unmatched.map(request => request.url.pathname)).toEqual(['/items'])
+  })
+
+  it('limits a simulated failure with a relative path to the base path', async () => {
+    const service = fakeService({ baseUrl: BASE })
+    service.on('GET', '/items', [])
+    service.on('GET', 'https://api.widgets.test/items', ['outside'])
+    service.fail({ status: 500, path: '/items' })
+    expect((await service.fetch('https://api.widgets.test/items')).status).toBe(200)
+    expect((await service.fetch(`${BASE}/items`)).status).toBe(500)
+  })
+
+  it('answers GraphQL at an endpoint beside the base path', async () => {
+    // GitHub Enterprise Server: REST at `/api/v3`, GraphQL at `/api/graphql`.
+    const service = fakeService({
+      baseUrl: 'https://ghe.widgets.test/api/v3',
+      graphqlPath: 'https://ghe.widgets.test/api/graphql',
+    })
+    service.graphql('viewer', { login: 'ada' })
+    service.on('GET', '/user', { login: 'ada' })
+    const response = await service.fetch(
+      'https://ghe.widgets.test/api/graphql',
+      json({ query: '{ viewer { login } }' }),
+    )
+    expect(await response.json()).toEqual({ data: { viewer: { login: 'ada' } } })
+    expect((await service.fetch('https://ghe.widgets.test/api/v3/user')).status).toBe(200)
+    // The default endpoint below the base path is not GraphQL now.
+    const below = await service.fetch(
+      'https://ghe.widgets.test/api/v3/graphql',
+      json({ query: '{ viewer { login } }' }),
+    )
+    expect(below.status).toBe(404)
+    // An explicit route for the endpoint works too, and `requestsTo` finds both calls.
+    service.on('POST', 'https://ghe.widgets.test/api/graphql', { data: { viewer: null } })
+    await service.fetch(
+      'https://ghe.widgets.test/api/graphql',
+      json({ query: '{ viewer { id } }' }),
+    )
+    expect(service.requestsTo('POST', 'https://ghe.widgets.test/api/graphql')).toHaveLength(2)
+  })
+})
+
 describe('strict mode', () => {
   it('records a request with no route, and verify() throws', async () => {
     const service = fakeService({ baseUrl: BASE })
