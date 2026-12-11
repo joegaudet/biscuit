@@ -56,9 +56,23 @@ import source from '../../samples/connectors/github.ts?raw'
 
   <ConnectorFacts @id="github" />
   <p>
-    The total is 1,288 REST actions and 2 GraphQL actions. A person reviewed 40 of them. 260
+    The total is 1,281 REST actions and 2 GraphQL actions. A person reviewed 40 of them. 260
     actions run only with the grant of a person. The package README lists 6 operations with no
     action.
+  </p>
+  <p>
+    <strong>A new issue is a write.</strong>
+    <code>github.issues.create</code>
+    has the risk <code>write</code>, not <code>public</code>.
+  </p>
+  <p>
+    <strong>Seven actions are opt-in.</strong>
+    They return a secret: a runner registration token, a runner remove token, the configuration
+    of a just-in-time runner, or the secrets of a new GitHub App. The default connector does not
+    have them, so no tool and no MCP client finds them. Add one by name with
+    <code>createGithub(&lbrace; optIn: [name] &rbrace;)</code>. The export
+    <code>optIn</code>
+    lists the names.
   </p>
   <p>
     <strong>The install flow checks the person.</strong>
@@ -96,6 +110,8 @@ import source from '../../samples/connectors/github.ts?raw'
 
   <h2>Limits</h2>
   <ul>
+    <li>The default set has no action that returns a runner token or the secrets of a new GitHub App. Those actions are opt-in.</li>
+    <li>A secret scanning alert in a result still holds the secret that GitHub found.</li>
     <li>A webhook finds a connection by the installation id. A user connection gets events only for repositories that the user owns.</li>
     <li>An <code>installation</code> <code>deleted</code> or <code>suspend</code> event does not change the status of the connection.</li>
     <li>A repository that leaves the list stays in the mirror until a webhook removes it.</li>

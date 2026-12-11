@@ -67,7 +67,7 @@ import conformance from '../../samples/tests/acme-conformance.test.ts?raw'
   </ul>
   <h3>Rules that you keep</h3>
   <ul>
-    <li>Set the risk of each action with care. Label a change that other people see as <code>public</code>.</li>
+    <li>Set the risk of each action with care. Label a comment, a message or a post as <code>public</code>. Label a new issue as <code>write</code>.</li>
     <li>Make one request in one <code>pull</code>. Put the place in the cursor, so a pass can stop and go on.</li>
     <li>Give each record a <code>scope</code>: the container that decides who can see it.</li>
     <li>Put no token in an output, an error or a log line.</li>

@@ -8,6 +8,7 @@
 // 2. applies the reviewed actions of `overrides.ts`,
 // 3. writes one folder for each group, each with its own `defs.ts`. So
 //    `@biscuit-ts/github/actions/issues` (the `entry.ts` of the folder) loads the issue schemas and no other group.
+//    The `actions` of an entry leave the opt-in actions of `src/opt-in.ts` out.
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
@@ -21,6 +22,7 @@ import {
 import type { OperationManifest, RestOperation } from '@biscuit-ts/core'
 import config from './biscuit.codegen.ts'
 import { OVERRIDES } from './overrides.ts'
+import { inDefaultSet, optIn } from '../src/opt-in.ts'
 
 const here = import.meta.dirname
 const check = process.argv.includes('--check')
@@ -87,6 +89,11 @@ if (unused.size > 0) {
   )
 }
 
+const absent = Object.keys(optIn).filter(name => !operations.some(item => item.name === name))
+if (absent.length > 0) {
+  throw new Error(`opt-in.ts names actions that the schema does not have: ${absent.join(', ')}`)
+}
+
 // 3. One folder for each group.
 const kebab = (name: string): string => name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
 const groups = new Map<string, OperationManifest[]>()
@@ -99,14 +106,22 @@ for (const operation of operations) {
 const folders = new Map<string, Map<string, string>>()
 for (const [group, list] of groups) {
   const files = emitManifest(list, { defs: 'shared', group: () => group })
+  // A group with an opt-in action gives it in `operations` and not in `actions`.
+  const inSet = list.filter(inDefaultSet)
+  const partial = inSet.length < list.length
   files.set(
     'entry.ts',
     `${GENERATED_HEADER}\n` +
       `import { actionsFrom, type Action } from '@biscuit-ts/core'\n` +
+      (partial ? `import { inDefaultSet } from '../../opt-in.js'\n` : '') +
       `import { operations } from './index.js'\n\n` +
       `export { operations }\n\n` +
-      `/** The ${list.length} actions of the group \`${group}\`. */\n` +
-      `export const actions: readonly Action[] = actionsFrom(operations)\n`,
+      (partial
+        ? `/**\n * The ${inSet.length} actions of the group \`${group}\` in the default set. ` +
+          `Opt-in actions that only\n * \`operations\` has: ${list.length - inSet.length}. See \`optIn\` of \`@biscuit-ts/github\`.\n */\n` +
+          `export const actions: readonly Action[] = actionsFrom(operations.filter(inDefaultSet))\n`
+        : `/** The ${list.length} actions of the group \`${group}\`. */\n` +
+          `export const actions: readonly Action[] = actionsFrom(operations)\n`),
   )
   folders.set(kebab(group), files)
 }

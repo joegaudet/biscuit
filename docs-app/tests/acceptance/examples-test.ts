@@ -84,7 +84,7 @@ module('Acceptance | live examples', function (hooks) {
     await visit('/slack')
     assert.strictEqual(text('[data-connector-facts="slack"] [data-facts-total]'), '208')
     await visit('/github')
-    assert.strictEqual(text('[data-connector-facts="github"] [data-facts-total]'), '1290')
+    assert.strictEqual(text('[data-connector-facts="github"] [data-facts-total]'), '1283')
     await visit('/kiln')
     assert.ok(text('[data-facts-webhooks]').includes('no webhooks'))
   })
