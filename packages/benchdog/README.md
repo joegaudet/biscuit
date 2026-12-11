@@ -62,6 +62,22 @@ Settings (`createBiscuit({ settings: { benchdog: { … } } })`):
 The account of the connection is the Benchdog host, not the user.
 Credentials with `extra.baseUrl` use that URL in place of the setting.
 
+One runtime can hold connections to more than one Benchdog. Pass the settings of one
+connection when you connect:
+
+```ts
+await biscuit.connections.createWithToken('benchdog', {
+  caller,
+  credentials: { accessToken },
+  settings: { baseUrl: 'https://staging.example.com/benchdog/api' },
+})
+```
+
+The settings of the connection go over the connector settings. Each setting of the table can
+be there, but `identify` reads only `baseUrl`, `dashboardUrl`, `authHeader` and `authScheme`.
+The sync reads `backfillDays` and `auditPageSize` from the connector settings only.
+Do not put a secret in these settings.
+
 Each request has the header `x-benchdog-source: external`.
 Benchdog 725d9ea trusts only `dashboard` and `cli` in that header, so its audit log says `api`.
 

@@ -98,7 +98,7 @@ async function identify(context: AuthContext, credentials: Credentials): Promise
   if (!rawBase) {
     throw new BiscuitError(
       'CONFIG',
-      'Benchdog: set the connector setting `baseUrl` to the URL where the host app mounts the admin API.',
+      'Benchdog: set `baseUrl` to the URL where the host app mounts the admin API. Use the connector settings, or the `settings` of the connection.',
     )
   }
   const baseUrl = normalizeBaseUrl(rawBase)

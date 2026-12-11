@@ -76,6 +76,38 @@ describe('token auth', () => {
     })
   })
 
+  it('takes the base URL from the settings of the connection', async () => {
+    // The connector has no `baseUrl` setting. Each connection names its own Benchdog.
+    const h = await harness(benchdog, {
+      ...options,
+      routes: service => void benchdogRoutes(service),
+    })
+    const connection = await h.biscuit.connections.createWithToken('benchdog', {
+      caller: h.caller,
+      credentials: { accessToken: FAKE_ACCESS_TOKEN },
+      settings: { baseUrl: `${BASE_URL}/`, dashboardUrl: DASHBOARD_URL },
+    })
+    expect(connection.account).toBe(ACCOUNT)
+    expect(connection.meta).toMatchObject({ baseUrl: BASE_URL, dashboardUrl: DASHBOARD_URL })
+    expect(
+      await h.run('benchdog.environments.list', {}, { connectionId: connection.id }),
+    ).toMatchObject({ environments: [{ name: 'staging' }, { name: 'production' }] })
+  })
+
+  it('prefers the settings of the connection to the connector settings', async () => {
+    const h = await harness(benchdog, {
+      ...options,
+      settings: { baseUrl: 'https://other.invalid/benchdog/api' },
+      routes: service => void benchdogRoutes(service),
+    })
+    const connection = await h.biscuit.connections.createWithToken('benchdog', {
+      caller: h.caller,
+      credentials: { accessToken: FAKE_ACCESS_TOKEN },
+      settings: { baseUrl: BASE_URL },
+    })
+    expect(connection.meta).toMatchObject({ baseUrl: BASE_URL })
+  })
+
   it('needs a base URL', async () => {
     const h = await harness(benchdog, options)
     await expect(
