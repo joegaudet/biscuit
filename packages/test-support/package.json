@@ -24,6 +24,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./conformance": {
+      "types": "./dist/conformance.d.ts",
+      "default": "./dist/conformance.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -44,7 +48,25 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
-    "@sindresorhus/is": "^8.1.0",
-    "@biscuit-ts/core": "workspace:^"
+    "@cfworker/json-schema": "^4.1.8",
+    "@sindresorhus/is": "^8.1.0"
+  },
+  "peerDependencies": {
+    "@biscuit-ts/core": "workspace:^",
+    "graphql": ">=16.0.0",
+    "vitest": ">=3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "graphql": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@biscuit-ts/core": "workspace:^",
+    "graphql": "^16.11.0",
+    "vitest": "^5.0.4"
   }
 }

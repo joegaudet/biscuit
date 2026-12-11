@@ -1,0 +1,4 @@
+{
+  "source": { "kind": "hand-made", "note": "Widgets is not a real service." },
+  "body": { "id": "1", "title": "Widget 1", "state": "open", "owner": null }
+}

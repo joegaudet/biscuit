@@ -1,0 +1,6 @@
+{
+  "source": { "kind": "hand-made" },
+  "status": 429,
+  "headers": { "retry-after": "0" },
+  "body": { "message": "Slow down" }
+}
