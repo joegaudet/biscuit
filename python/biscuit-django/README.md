@@ -19,7 +19,7 @@ dependency. It is typed (`py.typed`).
 
 > **The name is not confirmed.** The package is not published. PyPI had no `biscuit-django`
 > and no `biscuit_django` on 2026-12-11. PyPI has a `biscuit` package from another author.
-> The sibling gem name `biscuit-rails` is taken on RubyGems, so both names can change.
+> The sibling gem is `biscuit-ts-rails`, because `biscuit-rails` is taken on RubyGems.
 
 ## Contents
 
@@ -404,4 +404,4 @@ The tests start a local `http.server`. It finds the operation of each request in
 - `tests/test_contract.py` walks the OpenAPI document. It fails when the document has a route
   that the client does not know, and when a fixture does not fit a schema.
 - `tests/fixtures/responses.json` is synthetic. It is built by hand from the schemas of the
-  OpenAPI document. `biscuit-rails` holds the same file, and a test compares the two.
+  OpenAPI document. `biscuit-ts-rails` holds the same file, and a test compares the two.

@@ -33,7 +33,7 @@ RSpec/MultipleMemoizedHelpers:
 # Bundler.require loads the gem by its name.
 Naming/FileName:
   Exclude:
-    - lib/biscuit-rails.rb
+    - lib/biscuit-ts-rails.rb
 
 Style/StringLiteralsInInterpolation:
   EnforcedStyle: double_quotes

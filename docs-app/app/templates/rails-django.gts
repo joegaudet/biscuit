@@ -12,7 +12,7 @@ import django from '../../samples/clients/django.py?raw'
     <p>
       <strong>Neither client is published, and neither name is final.</strong>
       The gem name
-      <code>biscuit-rails</code>
+      <code>biscuit-ts-rails</code>
       is taken on RubyGems: another author has a cookie consent banner with that name (checked
       2026-12-11). The gem needs another name before a release. PyPI had no
       <code>biscuit-django</code>
@@ -33,7 +33,7 @@ import django from '../../samples/clients/django.py?raw'
         <tr><th scope="col"></th><th scope="col">Rails</th><th scope="col">Django</th></tr>
       </thead>
       <tbody>
-        <tr><th scope="row">Folder of the repository</th><td><code>ruby/biscuit-rails</code></td><td><code>python/biscuit-django</code></td></tr>
+        <tr><th scope="row">Folder of the repository</th><td><code>ruby/biscuit-ts-rails</code></td><td><code>python/biscuit-django</code></td></tr>
         <tr><th scope="row">Needs</th><td>Ruby 3.3, Rails 7.1</td><td>Python 3.11, Django 4.2</td></tr>
         <tr><th scope="row">HTTP</th><td><code>net/http</code>, no other dependency</td><td><code>urllib</code>, no other dependency</td></tr>
       </tbody>
