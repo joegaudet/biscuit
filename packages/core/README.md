@@ -593,7 +593,13 @@ interface BiscuitConnections {
   get(caller: Caller, id: string): Promise<Connection> // throws NOT_FOUND
   start(
     connectorId: string,
-    options: { caller: Caller; redirectUri: string; kind?: ConnectionKind; authIndex?: number },
+    options: {
+      caller: Caller
+      redirectUri: string
+      kind?: ConnectionKind
+      authIndex?: number
+      settings?: Record<string, Json> // non-secret, for this one connection
+    },
   ): Promise<{ url: string; state: string }>
   complete(
     connectorId: string,
@@ -602,7 +608,12 @@ interface BiscuitConnections {
   ): Promise<Connection>
   createWithToken(
     connectorId: string,
-    options: { caller: Caller; kind?: ConnectionKind; credentials: Credentials },
+    options: {
+      caller: Caller
+      kind?: ConnectionKind
+      credentials: Credentials
+      settings?: Record<string, Json> // non-secret, for this one connection
+    },
   ): Promise<Connection>
   remove(caller: Caller, id: string): Promise<void>
   credentials(connection: Connection): Promise<Credentials>
@@ -635,6 +646,23 @@ For `custom`, the URL is `spec.startUrl(context, state)`.
   encrypts it. The browser and the service never see the verifier.
 - The tenant and the user id are readable in the state, and they are signed. Do not put a
   secret in a tenant id.
+
+`settings` is optional: non-secret settings of this one connection, for example a base URL.
+They are merged over the settings of the connector in `AuthContext.settings`, for `startUrl`,
+`identify` and `complete` of this flow. They travel in the signed `state`, so `complete` gets
+the same values. A person can read them there: never put a secret in them. They must be a
+plain JSON object of 2000 characters at most, else `INVALID_INPUT`.
+
+The settings reach the auth hooks only. A connector that needs a value later (a base URL for
+each request) returns it in `identity.meta`, and reads it from `connection.meta`.
+
+```ts
+await biscuit.connections.start('benchdog', {
+  caller,
+  redirectUri,
+  settings: { baseUrl: 'https://flags.eu.example.com' },
+})
+```
 
 ### `complete`
 
@@ -682,6 +710,18 @@ checks the token and gives the account. Then the connection is stored, as in `co
 await biscuit.connections.createWithToken('linear', {
   caller: admin,
   credentials: { accessToken: pastedKey },
+})
+```
+
+`settings` is optional, as in `start`: non-secret settings of this one connection. `identify`
+gets them merged over the settings of the connector. One configured connector can then serve
+more than one host:
+
+```ts
+await biscuit.connections.createWithToken('lumberyard', {
+  caller: admin,
+  credentials: { accessToken: pastedKey },
+  settings: { baseUrl: 'https://logs.eu.example.com', org: 'acme' },
 })
 ```
 

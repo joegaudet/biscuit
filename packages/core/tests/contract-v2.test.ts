@@ -478,3 +478,105 @@ describe('memoryStore leases and listSyncableConnections', () => {
     expect((await store.listSyncableConnections!()).connections).toHaveLength(2)
   })
 })
+
+describe('per-connection settings', () => {
+  const REDIRECT = 'https://app.test/callback'
+
+  function seeing(seen: unknown[]): Connector {
+    const base = acme()
+    const oauth: OAuth2Spec = {
+      ...(base.auth[0] as OAuth2Spec),
+      identify: async (context, token) => {
+        seen.push(context.settings)
+        return { account: String(token.account) }
+      },
+    }
+    return {
+      ...base,
+      auth: [
+        oauth,
+        {
+          type: 'token',
+          kind: 'install',
+          label: 'Token',
+          secrets: [],
+          identify: async context => {
+            seen.push(context.settings)
+            return { account: String(context.settings.baseUrl ?? 'default') }
+          },
+        },
+      ],
+    }
+  }
+
+  it('merges the settings of createWithToken over the connector settings for identify', async () => {
+    const seen: unknown[] = []
+    const { biscuit } = setup({ connectors: [seeing(seen), chat()] })
+    const one = await biscuit.connections.createWithToken('acme', {
+      caller: alice,
+      credentials: { accessToken: 'bot-token-1' },
+      settings: { baseUrl: 'https://one.acme.test' },
+    })
+    const two = await biscuit.connections.createWithToken('acme', {
+      caller: alice,
+      credentials: { accessToken: 'bot-token-2' },
+    })
+    expect(seen).toEqual([{ region: 'eu', baseUrl: 'https://one.acme.test' }, { region: 'eu' }])
+    expect([one.account, two.account]).toEqual(['https://one.acme.test', 'default'])
+  })
+
+  it('carries the settings of start in the signed state to identify', async () => {
+    const seen: unknown[] = []
+    const { biscuit } = setup({
+      connectors: [seeing(seen), chat()],
+      handler: () => json({ access_token: 'access-token-AAA111', account: 'octo' }),
+    })
+    const { state } = await biscuit.connections.start('acme', {
+      caller: alice,
+      redirectUri: REDIRECT,
+      settings: { baseUrl: 'https://two.acme.test', region: 'us' },
+    })
+    await biscuit.connections.complete('acme', { code: 'c', state }, { redirectUri: REDIRECT })
+    expect(seen).toEqual([{ region: 'us', baseUrl: 'https://two.acme.test' }])
+    // A changed state does not pass: the settings are signed.
+    const next = await biscuit.connections.start('acme', {
+      caller: alice,
+      redirectUri: REDIRECT,
+      settings: { baseUrl: 'https://two.acme.test' },
+    })
+    const [body, signature] = next.state.split('.') as [string, string]
+    const forged = Buffer.from(
+      Buffer.from(body, 'base64url').toString().replace('two.acme.test', 'evil.acme.test'),
+    ).toString('base64url')
+    const error = await errorOf(
+      biscuit.connections.complete(
+        'acme',
+        { code: 'c', state: `${forged}.${signature}` },
+        { redirectUri: REDIRECT },
+      ),
+    )
+    expect(error.code).toBe('INVALID_INPUT')
+  })
+
+  it('refuses settings that are not a plain JSON object, or too long', async () => {
+    const { biscuit } = setup()
+    for (const settings of [['a'], 'text', { big: 'x'.repeat(2001) }]) {
+      const error = await errorOf(
+        biscuit.connections.createWithToken('acme', {
+          caller: alice,
+          credentials: { accessToken: 'bot-token-1' },
+          settings: settings as never,
+        }),
+      )
+      expect(error.code).toBe('INVALID_INPUT')
+      const started = await errorOf(
+        biscuit.connections.start('acme', {
+          caller: alice,
+          redirectUri: REDIRECT,
+          settings: settings as never,
+        }),
+      )
+      expect(started.code).toBe('INVALID_INPUT')
+    }
+  })
+})

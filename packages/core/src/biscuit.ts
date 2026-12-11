@@ -96,6 +96,13 @@ export interface StartOptions {
   readonly kind?: ConnectionKind
   /** Picks the auth spec at this index of `connector.auth`. */
   readonly authIndex?: number
+  /**
+   * Non-secret settings of this one connection, for example a base URL. They are merged over
+   * the settings of the connector in the `AuthContext.settings` of this flow. They travel in
+   * the signed `state`, where a person can read them: never put a secret here. At most 2000
+   * characters of JSON.
+   */
+  readonly settings?: Readonly<Record<string, Json>>
 }
 
 export interface WebhookResponse {
@@ -126,7 +133,16 @@ export interface BiscuitConnections {
   ): Promise<Connection>
   createWithToken(
     connectorId: string,
-    options: { caller: Caller; kind?: ConnectionKind; credentials: Credentials },
+    options: {
+      caller: Caller
+      kind?: ConnectionKind
+      credentials: Credentials
+      /**
+       * Non-secret settings of this one connection, for example a base URL. They are merged
+       * over the settings of the connector in the `AuthContext.settings` that `identify` gets.
+       */
+      settings?: Readonly<Record<string, Json>>
+    },
   ): Promise<Connection>
   remove(caller: Caller, id: string): Promise<void>
   /** The current credentials. Refreshes an expired token. Server code only. */
@@ -271,7 +287,29 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
     return options.settings?.[connectorId] ?? {}
   }
 
-  function authContext(connector: Connector, redirectUri = ''): AuthContext {
+  /** The per-connection settings of a connect call: a plain JSON object, and not a large one. */
+  function connectionSettings(value: unknown): Readonly<Record<string, Json>> | undefined {
+    if (value === undefined) return undefined
+    let text: string | undefined
+    try {
+      text = isPlainObject(value) ? JSON.stringify(value) : undefined
+    } catch {
+      text = undefined
+    }
+    if (text === undefined) {
+      throw new BiscuitError('INVALID_INPUT', 'settings must be a plain JSON object.')
+    }
+    if (text.length > 2000) {
+      throw new BiscuitError('INVALID_INPUT', 'settings is longer than 2000 characters of JSON.')
+    }
+    return JSON.parse(text) as Record<string, Json>
+  }
+
+  function authContext(
+    connector: Connector,
+    redirectUri = '',
+    own?: Readonly<Record<string, Json>>,
+  ): AuthContext {
     return {
       async secret(name) {
         const value = await options.secrets(connector.id, name)
@@ -285,7 +323,7 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
       },
       fetch: doFetch,
       redirectUri,
-      settings: settingsOf(connector.id),
+      settings: own ? { ...settingsOf(connector.id), ...own } : settingsOf(connector.id),
     }
   }
 
@@ -995,7 +1033,8 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
       if (spec.kind === 'user' && start.caller.userId === undefined) {
         throw new BiscuitError('INVALID_INPUT', 'A user connection needs a caller with a userId.')
       }
-      const context = authContext(connector, start.redirectUri)
+      const own = connectionSettings(start.settings)
+      const context = authContext(connector, start.redirectUri, own)
       const pkce = spec.type === 'oauth2' && spec.pkce ? pkcePair() : undefined
       const state = signState(
         secret,
@@ -1005,6 +1044,7 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
           connector: connector.id,
           authIndex: index,
           ...(pkce ? { verifier: pkce.verifier } : {}),
+          ...(own ? { settings: own } : {}),
         },
         now(),
       )
@@ -1051,7 +1091,12 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
       if (!(await store.claimDelivery(STATE_CLAIM, payload.nonce))) {
         throw new BiscuitError('INVALID_INPUT', 'The OAuth state was used already.')
       }
-      const context = authContext(connector, complete.redirectUri)
+      // The settings of this connection come from the signed state, never from the callback.
+      const context = authContext(
+        connector,
+        complete.redirectUri,
+        connectionSettings(payload.settings),
+      )
       const owner = {
         tenant: payload.tenant,
         ...(payload.userId === undefined ? {} : { userId: payload.userId }),
@@ -1103,7 +1148,10 @@ export function createBiscuit(options: BiscuitOptions): Biscuit {
       if (!isPlainObject(create.credentials)) {
         throw new BiscuitError('INVALID_INPUT', 'credentials is missing.')
       }
-      const identity = await spec.identify(authContext(connector), create.credentials)
+      const identity = await spec.identify(
+        authContext(connector, '', connectionSettings(create.settings)),
+        create.credentials,
+      )
       return saveConnection(
         connector,
         spec,

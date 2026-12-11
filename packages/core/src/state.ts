@@ -18,6 +18,8 @@ export interface StatePayload {
   readonly authIndex: number
   /** The PKCE code verifier. It is encrypted in the token. */
   readonly verifier?: string
+  /** Non-secret settings of this one connection. Signed, and readable in the state. */
+  readonly settings?: Readonly<Record<string, unknown>>
   /** A random id, to accept the state one time only. */
   readonly nonce: string
   /** Epoch seconds. */
@@ -65,6 +67,7 @@ export function signState(
       c: input.connector,
       a: input.authIndex,
       p: sealed,
+      s: input.settings,
       n: nonce,
       e: Math.floor(now.getTime() / 1000) + ttlSeconds,
     }),
@@ -90,7 +93,8 @@ export function verifyState(secret: string, state: string | undefined, now: Date
     invalid()
   }
   if (!isPlainObject(raw) || raw.v !== 1) invalid()
-  const { t, u, c, a, p, n, e } = raw
+  const { t, u, c, a, p, n, e, s } = raw
+  if (s !== undefined && !isPlainObject(s)) invalid()
   if (!isString(t) || !isString(c) || !isNumber(a) || !isString(n) || !isNumber(e)) invalid()
   if (u !== undefined && !isString(u)) invalid()
   if (e * 1000 <= now.getTime()) invalid()
@@ -116,6 +120,7 @@ export function verifyState(secret: string, state: string | undefined, now: Date
     connector: c,
     authIndex: a,
     ...(verifier === undefined ? {} : { verifier }),
+    ...(s === undefined ? {} : { settings: s }),
     nonce: n,
     expiresAt: e,
   }
