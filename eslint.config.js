@@ -64,6 +64,8 @@ export default tseslint.config(
       'scripts/*.mjs',
       // The Ember addon's entry point: plain JS that Ember's build loads.
       'packages/*/addon-main.cjs',
+      // The committed bin files: plain JS that imports the built output.
+      'packages/*/bin/*.js',
     ],
     languageOptions: {
       parserOptions: {
