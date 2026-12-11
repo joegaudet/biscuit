@@ -35,7 +35,10 @@
   "sideEffects": false,
   "scripts": {
     "build": "tsup",
-    "test": "vitest run"
+    "test": "vitest run",
+    "codegen": "biscuit-codegen --config codegen/biscuit.codegen.ts",
+    "codegen:check": "biscuit-codegen --config codegen/biscuit.codegen.ts --check",
+    "typecheck": "tsc -p codegen"
   },
   "publishConfig": {
     "access": "public"
@@ -46,5 +49,9 @@
   "dependencies": {
     "@sindresorhus/is": "^8.1.0",
     "@biscuit-ts/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@biscuit-ts/codegen": "workspace:^",
+    "@biscuit-ts/test-support": "workspace:^"
   }
 }

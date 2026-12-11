@@ -1,0 +1,375 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Lumberyard",
+    "version": "1.0.0",
+    "description": "The JSON:API resources of Lumberyard, the live Workbench knowledge base (CONTRACT.md). The server writes them, the app reads them from the HTTP routes and from the Dovetail store feed. Millwork codegen reads this file: `npm run codegen` in app/."
+  },
+  "paths": {
+    "/api/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "The signed-in user, or 401.",
+        "responses": {
+          "200": {
+            "description": "The user.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": { "$ref": "#/components/schemas/UserDocument" }
+              }
+            }
+          },
+          "401": { "description": "Not signed in." }
+        }
+      }
+    },
+    "/api/threads": {
+      "get": {
+        "operationId": "listThreads",
+        "summary": "The comment threads, with their comments and users in `included`.",
+        "parameters": [
+          { "name": "page", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/ThreadState" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The threads.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": { "$ref": "#/components/schemas/CommentThreadListDocument" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents": {
+      "get": {
+        "operationId": "listDocuments",
+        "summary": "The notes.",
+        "responses": {
+          "200": {
+            "description": "The documents.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": { "$ref": "#/components/schemas/DocumentListDocument" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/{id}/publish": {
+      "post": {
+        "operationId": "publishDocument",
+        "summary": "Starts the publish of a note. 202 with the document.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "202": {
+            "description": "The publish started.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": { "$ref": "#/components/schemas/DocumentDocument" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ThreadState": {
+        "type": "string",
+        "description": "The state of a comment thread. `outdated`: the page changed, and the anchor text is not in its section any more.",
+        "enum": ["open", "resolved", "outdated"]
+      },
+      "DocumentStatus": {
+        "type": "string",
+        "description": "The status of a document, as the status tag of a Skillsaw page.",
+        "enum": ["draft", "in-review", "current", "superseded"]
+      },
+      "DocumentKind": {
+        "type": "string",
+        "description": "The kind of a Skillsaw page. A note is always `note`.",
+        "enum": [
+          "one-pager",
+          "prd",
+          "design-review",
+          "adr",
+          "walkthrough",
+          "quality",
+          "triage",
+          "note"
+        ]
+      },
+      "PublishState": {
+        "type": "string",
+        "description": "Where the publish of a note is.",
+        "enum": ["none", "pending", "open", "merged", "failed"]
+      },
+      "CommentEventKind": {
+        "type": "string",
+        "description": "What a comment event on a note tells.",
+        "enum": ["commented", "replied", "resolved"]
+      },
+      "Anchor": {
+        "type": "object",
+        "x-millwork": "value",
+        "description": "Where a thread is on a page. Two anchors with the same fields are equal.",
+        "required": ["section", "exact", "prefix", "suffix", "pageHash"],
+        "properties": {
+          "section": {
+            "type": ["string", "null"],
+            "readOnly": true,
+            "description": "The id of the `main section[id]` of the selection, or null for the whole page."
+          },
+          "exact": {
+            "type": "string",
+            "readOnly": true,
+            "maxLength": 1000,
+            "description": "The selected text, normalised."
+          },
+          "prefix": {
+            "type": "string",
+            "readOnly": true,
+            "maxLength": 32,
+            "description": "The 32 characters before `exact`."
+          },
+          "suffix": {
+            "type": "string",
+            "readOnly": true,
+            "maxLength": 32,
+            "description": "The 32 characters after `exact`."
+          },
+          "pageHash": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The sha256 of the page when the thread was made."
+          }
+        }
+      },
+      "Publish": {
+        "type": "object",
+        "x-millwork": "value",
+        "description": "The publish of a note. Set by the server only.",
+        "required": ["state"],
+        "properties": {
+          "state": { "readOnly": true, "allOf": [{ "$ref": "#/components/schemas/PublishState" }] },
+          "prUrl": { "type": ["string", "null"], "readOnly": true },
+          "key": { "type": ["string", "null"], "readOnly": true },
+          "hash": { "type": ["string", "null"], "readOnly": true },
+          "error": { "type": ["string", "null"], "readOnly": true }
+        }
+      },
+
+      "UserIdentifier": {
+        "type": "object",
+        "required": ["type", "id"],
+        "properties": { "type": { "const": "user" }, "id": { "type": "string" } }
+      },
+      "CommentThreadIdentifier": {
+        "type": "object",
+        "required": ["type", "id"],
+        "properties": { "type": { "const": "comment-thread" }, "id": { "type": "string" } }
+      },
+      "UserLink": {
+        "type": "object",
+        "properties": { "data": { "$ref": "#/components/schemas/UserIdentifier" } }
+      },
+      "CommentThreadLink": {
+        "type": "object",
+        "properties": { "data": { "$ref": "#/components/schemas/CommentThreadIdentifier" } }
+      },
+
+      "UserResource": {
+        "type": "object",
+        "required": ["type", "id", "attributes"],
+        "properties": {
+          "type": { "const": "user" },
+          "id": { "type": "string", "description": "`gh:<numeric GitHub id>`." },
+          "attributes": { "$ref": "#/components/schemas/UserAttributes" }
+        }
+      },
+      "UserAttributes": {
+        "type": "object",
+        "required": ["login", "name", "avatarUrl"],
+        "properties": {
+          "login": { "type": "string" },
+          "name": { "type": "string" },
+          "avatarUrl": { "type": "string" }
+        }
+      },
+
+      "CommentThreadResource": {
+        "type": "object",
+        "required": ["type", "id", "attributes"],
+        "properties": {
+          "type": { "const": "comment-thread" },
+          "id": { "type": "string", "format": "uuid" },
+          "attributes": { "$ref": "#/components/schemas/CommentThreadAttributes" },
+          "relationships": { "$ref": "#/components/schemas/CommentThreadRelationships" }
+        }
+      },
+      "CommentThreadAttributes": {
+        "type": "object",
+        "required": ["page", "anchor", "state"],
+        "properties": {
+          "page": { "type": "string", "description": "The page id. Fixed after create." },
+          "anchor": { "$ref": "#/components/schemas/Anchor" },
+          "state": { "$ref": "#/components/schemas/ThreadState" },
+          "anchorLost": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Set by the server: the text of the anchor is not in the page."
+          },
+          "createdAt": { "type": "string", "readOnly": true, "description": "ISO time." },
+          "resolvedAt": { "type": ["string", "null"], "readOnly": true }
+        }
+      },
+      "CommentThreadRelationships": {
+        "type": "object",
+        "properties": {
+          "author": { "$ref": "#/components/schemas/UserLink" },
+          "resolvedBy": { "$ref": "#/components/schemas/UserLink" }
+        }
+      },
+
+      "CommentResource": {
+        "type": "object",
+        "required": ["type", "id", "attributes"],
+        "properties": {
+          "type": { "const": "comment" },
+          "id": { "type": "string", "format": "uuid" },
+          "attributes": { "$ref": "#/components/schemas/CommentAttributes" },
+          "relationships": { "$ref": "#/components/schemas/CommentRelationships" }
+        }
+      },
+      "CommentAttributes": {
+        "type": "object",
+        "required": ["body"],
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Plain text, 1 to 10000 characters. Empty only when deleted."
+          },
+          "createdAt": { "type": "string", "readOnly": true, "description": "ISO time." },
+          "editedAt": { "type": ["string", "null"], "readOnly": true },
+          "deleted": { "type": "boolean" }
+        }
+      },
+      "CommentRelationships": {
+        "type": "object",
+        "properties": {
+          "thread": { "$ref": "#/components/schemas/CommentThreadLink" },
+          "author": { "$ref": "#/components/schemas/UserLink" }
+        }
+      },
+
+      "DocumentResource": {
+        "type": "object",
+        "required": ["type", "id", "attributes"],
+        "properties": {
+          "type": { "const": "document" },
+          "id": { "type": "string", "format": "uuid" },
+          "attributes": { "$ref": "#/components/schemas/DocumentAttributes" },
+          "relationships": { "$ref": "#/components/schemas/DocumentRelationships" }
+        }
+      },
+      "DocumentAttributes": {
+        "type": "object",
+        "required": ["title", "kind", "project", "group", "parent", "status"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "kind": { "$ref": "#/components/schemas/DocumentKind" },
+          "project": { "type": "string", "description": "A project slug, or `workbench`." },
+          "group": { "type": "string", "description": "The group of the tree, or ''." },
+          "parent": {
+            "type": ["string", "null"],
+            "description": "The page above the note in the tree."
+          },
+          "status": { "$ref": "#/components/schemas/DocumentStatus" },
+          "createdAt": { "type": "string", "readOnly": true, "description": "ISO time." },
+          "updatedAt": { "type": "string", "readOnly": true, "description": "ISO time." },
+          "publish": { "$ref": "#/components/schemas/Publish" }
+        }
+      },
+      "DocumentRelationships": {
+        "type": "object",
+        "properties": { "owner": { "$ref": "#/components/schemas/UserLink" } }
+      },
+
+      "CommentEventResource": {
+        "type": "object",
+        "required": ["type", "id", "attributes"],
+        "properties": {
+          "type": { "const": "comment-event" },
+          "id": { "type": "string", "format": "uuid" },
+          "attributes": { "$ref": "#/components/schemas/CommentEventAttributes" }
+        }
+      },
+      "CommentEventAttributes": {
+        "type": "object",
+        "required": ["document", "threadId", "commentId", "kind"],
+        "properties": {
+          "document": { "type": "string", "description": "The id of the document." },
+          "threadId": { "type": "string" },
+          "commentId": { "type": "string" },
+          "kind": { "$ref": "#/components/schemas/CommentEventKind" }
+        }
+      },
+
+      "UserDocument": {
+        "type": "object",
+        "required": ["data"],
+        "properties": { "data": { "$ref": "#/components/schemas/UserResource" } }
+      },
+      "CommentThreadListDocument": {
+        "type": "object",
+        "required": ["data"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CommentThreadResource" }
+          },
+          "included": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                { "$ref": "#/components/schemas/CommentResource" },
+                { "$ref": "#/components/schemas/UserResource" }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "comment": "#/components/schemas/CommentResource",
+                  "user": "#/components/schemas/UserResource"
+                }
+              }
+            }
+          }
+        }
+      },
+      "DocumentListDocument": {
+        "type": "object",
+        "required": ["data"],
+        "properties": {
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/DocumentResource" } }
+        }
+      },
+      "DocumentDocument": {
+        "type": "object",
+        "required": ["data"],
+        "properties": { "data": { "$ref": "#/components/schemas/DocumentResource" } }
+      }
+    }
+  }
+}
