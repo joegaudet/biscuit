@@ -32,6 +32,12 @@ const NOT_DESTRUCTIVE = /^actions\/create-remove-token-for-/
 const IRREVERSIBLE =
   /^(pulls\/merge(-async)?$|repos\/merge(-upstream)?$|repos\/transfer$|repos\/rename-branch$|credentials\/revoke$|orgs\/convert-member-to-outside-collaborator$|actions\/(force-)?cancel-workflow-run$|pulls\/dismiss-review$|pull-request-stacks\/unstack$|migrations\/(start-import|update-import)$|orgs\/enable-or-disable-security-product-on-all-org-repos$|issues\/remove-|issues\/delete-)/
 
+/**
+ * The schema marks it with `triggersNotification`, but the owner of the plan set it to `write`
+ * (ANS-3): a new issue is a `write`, not a `public` write.
+ */
+const NOT_PUBLIC = /^issues\/create$/
+
 /** Writes that other people see: comments, reviews, reactions, releases, pages. */
 const PUBLIC =
   /^(issues\/(create|update)-comment$|pulls\/(create|update)-review(-comment)?$|pulls\/create-reply-for-review-comment$|pulls\/submit-review$|repos\/(create|update)-commit-comment$|gists\/(create|update)-comment$|security-advisories\/(create|update)-repository-advisory-comment$|reactions\/create-|repos\/(create|update)-release$|repos\/(create-pages-site|create-pages-deployment|request-pages-build)$)/
@@ -42,15 +48,17 @@ const PUBLIC =
  * 2. A DELETE that only switches a flag back is `write`.
  * 3. A merge, a transfer, a revoke or a cancel is `destructive`. So is each DELETE and each
  *    name with delete, remove, destroy, archive or purge (the default rule of codegen).
- * 4. A comment, a review, a reaction, a release or a Pages deploy is `public`. So is each
- *    operation that the schema marks with `x-github.triggersNotification`.
- * 5. Each other write is `write`.
+ * 4. A new issue is `write`.
+ * 5. A comment, a review, a reaction, a release or a Pages deploy is `public`. So is each
+ *    other operation that the schema marks with `x-github.triggersNotification`.
+ * 6. Each other write is `write`.
  */
 export function riskOf(operation: RestSourceOperation, defaultRisk: Risk): Risk {
   const id = operation.operationId ?? ''
   if (operation.method === 'GET' || READS.has(id)) return 'read'
   if (REVERSIBLE.test(id) || NOT_DESTRUCTIVE.test(id)) return 'write'
   if (IRREVERSIBLE.test(id) || defaultRisk === 'destructive') return 'destructive'
+  if (NOT_PUBLIC.test(id)) return 'write'
   const github = operation.raw['x-github'] as { triggersNotification?: boolean } | undefined
   if (PUBLIC.test(id) || github?.triggersNotification === true) return 'public'
   return 'write'
@@ -121,7 +129,7 @@ export const OVERRIDES: Readonly<Record<string, Override>> = {
       'Opens a new issue in a repository. `title` is required. `body` is Markdown. `labels` ' +
       'and `assignees` need push access and are dropped without it. People who watch the ' +
       'repository get a notification.',
-    risk: 'public',
+    risk: 'write',
   },
   'github.issues.update': {
     title: 'Update an issue',

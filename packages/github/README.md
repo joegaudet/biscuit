@@ -3,6 +3,7 @@
 The GitHub connector of Biscuit.
 
 - 1,288 REST actions, generated from the GitHub OpenAPI description. 40 of them are reviewed.
+  Seven of them return a secret and are [opt-in](#opt-in-actions).
 - Two GraphQL actions: `github.graphql.query` and `github.graphql.mutate`.
 - Three ways to connect: the OAuth grant of a person, a GitHub App install, a pasted token.
 - A mirror of repositories, issues, pull requests, comments, reviews and users.
@@ -30,6 +31,7 @@ Node 22.12 or later. ESM only. No test of this package calls GitHub.
 - [Secrets and settings](#secrets-and-settings)
 - [Auth](#auth)
 - [Actions](#actions)
+- [Opt-in actions](#opt-in-actions)
 - [GraphQL](#graphql)
 - [The mirror](#the-mirror)
 - [Sync](#sync)
@@ -43,7 +45,7 @@ Node 22.12 or later. ESM only. No test of this package calls GitHub.
 
 | Import                               | What it has                                                  | Size of the JS |
 | ------------------------------------ | ------------------------------------------------------------ | -------------- |
-| `@biscuit-ts/github`                 | `github`, `createGithub`, all 1,288 REST actions, the types. | 4.09 MB        |
+| `@biscuit-ts/github`                 | `github`, `createGithub`, the 1,288 REST actions, the types. | 4.09 MB        |
 | `@biscuit-ts/github/base`            | `githubConnector` and each part, with no REST action.        | 50 KB          |
 | `@biscuit-ts/github/actions/<group>` | `actions` and `operations` of one group.                     | see below      |
 
@@ -195,23 +197,32 @@ Each operation of the schema has an action, or an entry in `github.skipped`. The
 `github.<group>.<verb>` from the `operationId`: `issues/list-for-repo` gives
 `github.issues.listForRepo`.
 
+The connector `github` has 1,283 actions: 1,281 REST actions and the two GraphQL actions.
+
 | Risk          | Actions | Rule                                                                                                |
 | ------------- | ------- | --------------------------------------------------------------------------------------------------- |
 | `read`        | 677     | Each GET. Five POSTs that change nothing. `github.graphql.query`.                                   |
-| `write`       | 373     | Each other write. `github.graphql.mutate`.                                                          |
+| `write`       | 367     | Each other write. `github.issues.create`. `github.graphql.mutate`.                                  |
 | `destructive` | 205     | Each DELETE but eight. Names with delete, remove, destroy, archive, purge. Merge, transfer, cancel. |
-| `public`      | 35      | Comments, reviews, reactions, releases, Pages. Each operation with `triggersNotification`.          |
+| `public`      | 34      | Comments, reviews, reactions, releases, Pages. Each other operation with `triggersNotification`.    |
 
 The rules are in [`codegen/overrides.ts`](codegen/overrides.ts) (`riskOf`). The eight DELETE
 operations with the risk `write` only switch a flag back: unstar, unfollow, unblock, unlock,
 unpin, unsuspend.
+
+**A new issue is a `write`.** `github.issues.create` has the risk `write`, not `public`. The
+schema marks the operation with `triggersNotification`, and the people who watch the
+repository get a notification. The owner of the plan made this decision (ANS-3). A policy
+that asks a person only for `public` actions lets an agent open an issue.
 
 **Identities.** The schema has no auth data. An operation with
 `x-github.enabledForGitHubApps: false` gets `identities: ['user']`: 260 actions. Each other
 action runs for both kinds. GitHub can still refuse a call that the token has no permission for.
 
 **Skipped.** Six operations have no action: the ones that return an app token, or that need
-Basic auth with the client secret. `github.skipped` gives the reason of each.
+Basic auth with the client secret. The export `skipped` gives the reason of each.
+`github.skipped` (the field of the connector) also has the opt-in actions that the connector
+does not have.
 
 **Reviewed.** 40 REST actions have a title and a description for a model, a checked risk and
 `generated: false`. They cover issues, pull requests, comments, reviews, repositories, file
@@ -222,6 +233,46 @@ of core.
 
 **Headers.** Each request has `Accept: application/vnd.github+json` and a `User-Agent`. The
 connector sends no `X-GitHub-Api-Version`: the schema file does not state its version.
+
+## Opt-in actions
+
+Seven REST actions return a secret. They are not in `github`, not in `createGithub()` and not
+in the `actions` of a group module. So no tool and no MCP client finds or runs them.
+
+| Action                                                     | The secret in the result                           |
+| ---------------------------------------------------------- | -------------------------------------------------- |
+| `github.actions.createRegistrationTokenForOrg`, `…ForRepo` | A token that registers a self-hosted runner.       |
+| `github.actions.createRemoveTokenForOrg`, `…ForRepo`       | A token that removes a self-hosted runner.         |
+| `github.actions.generateRunnerJitconfigForOrg`, `…ForRepo` | The configuration of a just-in-time runner.        |
+| `github.apps.createFromManifest`                           | The client secret, private key and webhook secret. |
+
+The export `optIn` has each name with its reason. Each one has the risk `write`. Add one by
+name:
+
+```ts
+import { createGithub } from '@biscuit-ts/github'
+
+export const github = createGithub({
+  optIn: ['github.actions.createRegistrationTokenForRepo'],
+})
+```
+
+A name that is not in `optIn` throws `BiscuitError('CONFIG')`. For a connector of some groups,
+the `operations` of a group module still has the opt-in ones:
+
+```ts
+import { actionsFrom } from '@biscuit-ts/core'
+import { actions, operations } from '@biscuit-ts/github/actions/actions'
+
+const name = 'github.actions.createRegistrationTokenForRepo'
+const added = actionsFrom(operations.filter(operation => operation.name === name))
+export const github = githubConnector({ actions: [...actions, ...added] })
+```
+
+After you add one, the result of the action holds the secret. The tools of
+`@biscuit-ts/tools` replace the value of a `token` key, unless `redactSecrets` is `false`.
+They do not replace `encoded_jit_config`, `pem` or `webhook_secret`. The server API returns
+each value as it is. Let the policy of the host app ask a person for these actions.
 
 ## GraphQL
 
@@ -385,6 +436,11 @@ build takes 2 s. The declarations take 3.5 s.
 ## Limits
 
 - Nothing here ran against GitHub. The fixtures are examples of the schema, or hand-made.
+- The default set has no action that returns a runner token, a just-in-time runner
+  configuration or the secrets of a new GitHub App. See [Opt-in actions](#opt-in-actions).
+- Some actions in the default set can still return a sensitive value. The secret scanning
+  alerts hold the secret that GitHub found. The runner download lists can hold
+  `temp_download_token`. A repository object can hold `temp_clone_token`.
 - A webhook finds a connection by the installation id. A user connection gets events only for
   repositories that the user owns, and only from a webhook with no installation.
 - An `installation` `deleted` or `suspend` event does not change the status of the connection.

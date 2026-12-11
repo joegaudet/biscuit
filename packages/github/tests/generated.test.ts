@@ -30,12 +30,12 @@ function count<T>(items: readonly T[], key: (item: T) => string): Record<string,
 }
 
 describe('generated actions', () => {
-  it('has one action for each operation, and the two GraphQL actions', () => {
+  it('has one action for each operation but the seven opt-in ones, and the two GraphQL actions', () => {
     expect(operations).toHaveLength(1288)
-    expect(github.actions).toHaveLength(1290)
+    expect(github.actions).toHaveLength(1283)
     expect(Object.keys(groups)).toHaveLength(48)
     expect(Object.keys(skipped)).toHaveLength(6)
-    expect(new Set(github.actions.map(item => item.name)).size).toBe(1290)
+    expect(new Set(github.actions.map(item => item.name)).size).toBe(1283)
   })
 
   it('names each action in camel case, by group', () => {
@@ -47,9 +47,9 @@ describe('generated actions', () => {
   it('carries these risks', () => {
     expect(count(github.actions, item => item.risk)).toEqual({
       read: 677,
-      write: 373,
+      write: 367,
       destructive: 205,
-      public: 35,
+      public: 34,
     })
   })
 
@@ -92,7 +92,6 @@ describe('generated actions', () => {
       expect(action(`github.${name}`).risk, name).toBe('destructive')
     }
     for (const name of [
-      'issues.create',
       'issues.createComment',
       'pulls.createReview',
       'pulls.requestReviewers',
@@ -103,15 +102,20 @@ describe('generated actions', () => {
     ]) {
       expect(action(`github.${name}`).risk, name).toBe('public')
     }
+    // ANS-3 of the plan: a new issue is a `write`, not a `public` write.
     for (const name of [
+      'issues.create',
       'issues.update',
       'issues.addLabels',
       'repos.createOrUpdateFileContents',
-      'actions.createRemoveTokenForOrg',
       'git.createRef',
     ]) {
       expect(action(`github.${name}`).risk, name).toBe('write')
     }
+    // The name has "remove", but the call creates a token.
+    expect(
+      rest.find(operation => operation.name === 'github.actions.createRemoveTokenForOrg')?.risk,
+    ).toBe('write')
   })
 
   it('limits the operations that are not enabled for GitHub Apps to user connections', () => {
@@ -213,8 +217,10 @@ describe('generated actions: against the schema', () => {
     }
     expect(ids).toHaveLength(1294)
     const covered = new Set(github.actions.map(item => item.operation))
-    expect(ids.filter(id => !covered.has(id) && !(id in skipped))).toEqual([])
-    expect(Object.keys(skipped).filter(id => !ids.includes(id) || covered.has(id))).toEqual([])
+    const reasons = github.skipped ?? {}
+    expect(ids.filter(id => !covered.has(id) && !(id in reasons))).toEqual([])
+    expect(Object.keys(reasons).filter(id => !ids.includes(id) || covered.has(id))).toEqual([])
+    expect(Object.keys(skipped).filter(id => !(id in reasons))).toEqual([])
   })
 })
 
