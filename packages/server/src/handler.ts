@@ -80,6 +80,16 @@ export interface HandlerOptions {
     kind: ConnectionKind,
     context: ManageContext,
   ): boolean | Promise<boolean>
+  /**
+   * Who can send `settings` with a new connection, and which settings. A setting such as a base
+   * URL tells the server where to send requests, so check each value (for example against a list
+   * of hosts). With no hook, a request with `settings` gets 403.
+   */
+  canSetConnectionSettings?(
+    caller: Caller,
+    connectorId: string,
+    settings: Readonly<Record<string, Json>>,
+  ): boolean | Promise<boolean>
   /** The public URL of the host app, with no base path: `https://app.example.com`. */
   readonly publicUrl: string
   /** Keeps the OAuth `state` in the session of the host app. Default: a signed cookie. */
@@ -340,6 +350,21 @@ export function createHandler(biscuit: Biscuit, options: HandlerOptions): Biscui
     }
   }
 
+  // Fail closed: settings can point the server at a URL, so the host app must allow them.
+  async function mustAllowSettings(
+    caller: Caller,
+    connectorId: string,
+    settings: Readonly<Record<string, Json>> | undefined,
+  ): Promise<void> {
+    if (settings === undefined) return
+    const allowed =
+      options.canSetConnectionSettings !== undefined &&
+      (await options.canSetConnectionSettings(caller, connectorId, settings)) === true
+    if (!allowed) {
+      throw new HttpError('FORBIDDEN', 'This caller cannot send settings for a connection.')
+    }
+  }
+
   async function canDecide(caller: Caller, approval: Approval): Promise<boolean> {
     if (!options.canApprove) return false
     return (await options.canApprove(caller, approval)) === true
@@ -582,6 +607,7 @@ export function createHandler(biscuit: Biscuit, options: HandlerOptions): Biscui
       )
       const { index, spec } = pickAuth(connector, 'redirect', body.kind)
       await mustManage(context.caller, connector, spec.kind, { operation: 'start' })
+      await mustAllowSettings(context.caller, connector, body.settings)
       if (!session) {
         throw new BiscuitError('CONFIG', 'OAuth needs `sessionSecret` or `session` hooks.')
       }
@@ -612,6 +638,7 @@ export function createHandler(biscuit: Biscuit, options: HandlerOptions): Biscui
       context.redact.push(body.token, ...Object.values(body.extra ?? {}))
       const { spec } = pickAuth(connector, 'token', body.kind)
       await mustManage(context.caller, connector, spec.kind, { operation: 'token' })
+      await mustAllowSettings(context.caller, connector, body.settings)
       const connection = await biscuit.connections.createWithToken(connector, {
         caller: context.caller,
         kind: spec.kind,

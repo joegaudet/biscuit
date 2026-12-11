@@ -577,9 +577,33 @@ describe('connections', () => {
     expect(stored).toMatchObject({ accessToken: PASTED_TOKEN, extra: { signingKey: EXTRA_SECRET } })
   })
 
+  it('refuses settings when the host app has no hook for them, or the hook says no', async () => {
+    const { handlerWith, calls } = rig()
+    const body = { token: PASTED_TOKEN, settings: { baseUrl: 'https://internal.test' } }
+    const none = handlerWith({ canManageConnections: isAdmin })
+    const refused = await call(none, 'POST', '/connections/acme/token', { as: adminA, body })
+    expect(refused.status).toBe(403)
+    const picky = handlerWith({
+      canManageConnections: isAdmin,
+      canSetConnectionSettings: (_caller, _connector, settings) =>
+        settings.baseUrl === 'https://eu.acme.test',
+    })
+    const no = await call(picky, 'POST', '/connections/acme/token', { as: adminA, body })
+    expect(no.status).toBe(403)
+    const start = await call(picky, 'POST', '/connections/acme/start', {
+      as: adminA,
+      body: { settings: body.settings },
+    })
+    expect(start.status).toBe(403)
+    expect(calls.filter(made => made.url.includes('internal.test'))).toEqual([])
+  })
+
   it('passes the settings of one connection to the connector', async () => {
     const { handlerWith } = rig()
-    const handler = handlerWith({ canManageConnections: isAdmin })
+    const handler = handlerWith({
+      canManageConnections: isAdmin,
+      canSetConnectionSettings: () => true,
+    })
     const out = await call(handler, 'POST', '/connections/acme/token', {
       as: adminA,
       body: { token: PASTED_TOKEN, settings: { baseUrl: 'https://eu.acme.test' } },

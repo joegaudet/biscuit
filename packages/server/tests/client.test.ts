@@ -32,7 +32,12 @@ function wire(handler: BiscuitHandler, used: Set<string> = new Set()) {
 
 describe('createClient', () => {
   it('has a method for each route', async () => {
-    const made = rig({ canApprove: isAdmin, canManageConnections: () => true })
+    const made = rig({
+      canApprove: isAdmin,
+      canManageConnections: () => true,
+      canSetConnectionSettings: (_caller, _connector, settings) =>
+        settings.baseUrl === 'https://eu.acme.test',
+    })
     const connection = await made.connect(alice)
     await made.biscuit.apply(connection, [
       { op: 'upsert', record: issueRecord('1') },

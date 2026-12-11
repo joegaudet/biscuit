@@ -98,7 +98,11 @@ describe('the OAuth flow', () => {
   })
 
   it('carries the settings of one connection through the round trip', async () => {
-    const { handler, biscuit } = rig({ afterConnect: AFTER })
+    const { handler, biscuit } = rig({
+      afterConnect: AFTER,
+      canSetConnectionSettings: (_caller, _connector, settings) =>
+        settings.baseUrl === 'https://eu.acme.test',
+    })
     const started = await start(handler, alice, { settings: { baseUrl: 'https://eu.acme.test' } })
     expect(started.status).toBe(200)
     const done = await callback(
