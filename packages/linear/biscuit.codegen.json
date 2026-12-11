@@ -1,0 +1,23 @@
+{
+  "connector": "linear",
+  "source": {
+    "path": "../../../biscuit-schemas/linear/schema.graphql"
+  },
+  "out": "src/.generated",
+  "graphql": {
+    "depth": 1,
+    "exclude": [
+      "Mutation.emailUserAccountAuthChallenge",
+      "Mutation.emailTokenUserAccountAuth",
+      "Mutation.googleUserAccountAuth",
+      "Mutation.samlTokenUserAccountAuth",
+      "Mutation.webhookRotateSecret",
+      "Mutation.oauthApplicationRotateSecret",
+      "Mutation.oauthApplicationRotateWebhookSecret"
+    ]
+  },
+  "emit": {
+    "defs": "shared",
+    "types": true
+  }
+}
