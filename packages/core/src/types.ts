@@ -154,6 +154,11 @@ export interface OAuth2Spec {
   identify(context: AuthContext, token: Readonly<Record<string, unknown>>): Promise<Identity>
   /** Optional: a refresh that is not the standard OAuth 2 refresh grant. */
   refresh?(context: AuthContext, credentials: Credentials): Promise<Credentials>
+  /**
+   * Optional: reads the credentials from a token response that is not the standard shape
+   * (`access_token`, `refresh_token`, `expires_in`, `token_type`).
+   */
+  credentials?(token: Readonly<Record<string, unknown>>): Credentials
 }
 
 /** A fixed token or API key that an admin pastes, or that the host app supplies. */
@@ -219,6 +224,11 @@ export interface HttpRequest {
   readonly form?: Readonly<Record<string, unknown>>
   readonly body?: BodyInit
   readonly signal?: AbortSignal
+  /**
+   * Credentials go only to the origin of the base URL of the connector. `true` also sends them
+   * to another origin (an upload host of the same service). `false` sends none.
+   */
+  readonly auth?: boolean
 }
 
 export interface HttpResponse<T = unknown> {
@@ -598,6 +608,11 @@ export interface Store {
   listSyncStates(connectionId: string): Promise<readonly SyncState[]>
   /** `true` the first time it sees the delivery id. */
   claimDelivery(connector: string, deliveryId: string): Promise<boolean>
+  /**
+   * Optional: forgets a claimed delivery id, so the service can send it again. The runtime calls
+   * it when a verified webhook fails after the claim.
+   */
+  releaseDelivery?(connector: string, deliveryId: string): Promise<void>
 
   // approvals
   createApproval(approval: Approval): Promise<Approval>
