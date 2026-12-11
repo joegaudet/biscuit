@@ -1,7 +1,7 @@
 {
   "name": "@biscuit-ts/worker",
   "version": "0.0.0",
-  "description": "The worker process of Biscuit: backfill, polling and the link pass.",
+  "description": "The worker process of Biscuit: backfill, polling, refetch and the sync status.",
   "keywords": [
     "biscuit",
     "ember-workbench",
@@ -24,6 +24,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./lifecycle": {
+      "types": "./dist/lifecycle.d.ts",
+      "default": "./dist/lifecycle.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -45,6 +49,11 @@
   },
   "dependencies": {
     "@sindresorhus/is": "^8.1.0",
-    "@biscuit-ts/core": "workspace:^"
+    "@biscuit-ts/core": "workspace:^",
+    "@real-enums/core": "^2.2.0",
+    "@switchyard-ts/core": "^0.8.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.7"
   }
 }
