@@ -11,7 +11,7 @@ plan is agreed.
 - **Track A (Biscuit).** Add an `event` shared type, a small iCalendar package, and calendar
   connectors: CalDAV with CardDAV, Microsoft Graph and Google Calendar.
 - **Track B (Inlay).** Add a `meeting` kind to Inlay: a call with audio, video and screen share,
-  next to the co-edited documents that Inlay has today. Add a booking app that puts an Inlay
+  next to the co-edited documents that Inlay has today. Add a booking module that puts an Inlay
   meeting on each event. Google Meet is the reference for the feature list.
 - **Track C (Dovetail).** Add WebRTC to Dovetail: signaling, a call core, and data channels that
   sync documents between peers.
@@ -48,8 +48,8 @@ plan is agreed.
 - DEC-11 Dovetail gets WebRTC support, in three parts: signaling, the call core (peer
   connections, the call statechart, the mesh transport), and data channels that sync documents
   and presence directly between peers. (Decided by Joe, 2026-12-11.)
-- DEC-12 The booking app lives in the Inlay repo and ships with the meeting platform as one
-  product. It is still a host app of Biscuit. (Decided by Joe, 2026-12-11.)
+- DEC-12 Booking is a module of Inlay, not an app: packages that a host app adds. It ships
+  with the meeting module. It uses Biscuit through the host app. (Decided by Joe, 2026-12-11.)
 - DEC-13 The tracks start together. (Decided by Joe, 2026-12-11.)
 
 ## Facts checked in the repos (2026-12-11)
@@ -76,7 +76,7 @@ item starts with that check.
   organizer and attendees (person refs, each with a response), location, meeting URL, status,
   calendar. Free and busy time is a query, not a type.
 - **`@biscuit-ts/ical`.** iCalendar and vCard: parse, write, expand a recurrence rule in a time
-  zone. No dependency on the runtime, so the booking app and Inlay can use it.
+  zone. No dependency on the runtime, so the booking module and Inlay can use it.
 - **Connectors.** Each maps its calendars and events to `event`, and its contacts to `person`.
   - CalDAV and CardDAV: one hand-written protocol connector. It polls with the sync token of
     the protocol. The server URL is a per-connection setting, so the host app must allow it with
@@ -90,7 +90,7 @@ item starts with that check.
 - **Meeting providers.** A small interface: `createMeeting(event) → { url, provider }`. First:
   an Inlay meeting. Teams through Graph is optional. Until Track B works, a booking has a
   location text and no link.
-- **Booking app.** It is in Track B (DEC-12). Track A gives it the connectors, the tools and
+- **Booking.** It is in Track B (DEC-12). Track A gives it the connectors, the tools and
   the provider interface.
 
 ### Requirements
@@ -129,13 +129,16 @@ Order: A1 and A2, then A3 → A5 → A7. A4 and A6 run beside them.
 - **The call comes from Dovetail.** Track C gives the call statechart, the mesh transport and
   signaling. Inlay adds the `meeting` kind, the LiveKit transport for larger meetings, and the
   components.
-- **Booking.** An app in the Inlay repo (as `relay/` is today), and a host app of Biscuit:
-  - An owner connects calendars and makes booking pages (length, hours, buffers, notice).
-  - A public page shows open slots. A visitor picks one and gives a name and an email.
-  - The app writes the event with the owner's connection, makes an Inlay meeting for it, and
-    sends the invitation through the calendar service.
-  - The visitor is not a Biscuit caller. The policy of the app allows exactly one action for a
-    valid slot, with rate limits. Nothing else is reachable from the public page.
+- **Booking.** A module: `@inlay-ts/booking`. A host app adds it, as it adds each Inlay kind.
+  - Components: the owner pages (connect calendars, make booking pages with length, hours,
+    buffers and notice) and the public page (open slots, a form for a name and an email).
+  - A server part that the host app mounts next to its Biscuit handler: it reads free and busy
+    time, checks the slot, writes the event with the owner's connection, makes an Inlay meeting
+    for it, and sends the invitation through the calendar service.
+  - The visitor is not a Biscuit caller. The server part allows exactly one action for a valid
+    slot, with rate limits. Nothing else is reachable from the public page.
+- **Meetings are a module too.** `@inlay-ts/meeting` is packages. The deployment unit (DEC-10)
+  is a small reference host app that mounts both modules, for a company with no app of its own.
 - **What makes it an Inlay meeting.** A board, a whiteboard, slides, a poll or a sheet opens
   beside the call for each person, co-edited. "Present" is follow mode: each person follows the
   view of the presenter.
@@ -183,14 +186,15 @@ Order: A1 and A2, then A3 → A5 → A7. A4 and A6 run beside them.
 - WI-B3 Knock and admit, host controls, and the auth hook that enforces them on the server.
 - WI-B4 Documents in a meeting, and present with follow mode.
 - WI-B5 LiveKit transport and the token endpoint.
-- WI-B6 Booking app: scaffold, owner pages, public page, policy, emails.
-- WI-B7 Inlay as the meeting provider of the booking app, and a Biscuit connector for Inlay
+- WI-B6 `@inlay-ts/booking`: the components, the server part, the policy, the emails, and the
+  harnesses.
+- WI-B7 Inlay as the meeting provider of the booking module, and a Biscuit connector for Inlay
   meetings.
 - WI-B8 Livery for meetings and booking: tokens, the text catalog, the theme file, email
   templates, the tenant id on each record (DEC-9), and a test that a themed build shows no
   default brand.
-- WI-B9 The deployment unit (DEC-10) and two hosting recipes: your own server, and a rented
-  server. Run each one time for real, with a call between two networks.
+- WI-B9 The reference host app and the deployment unit (DEC-10), with two hosting recipes: your
+  own server, and a rented server. Run each one time for real, with a call between two networks.
 - WI-B10 A test that a meeting page makes no request to a host outside the deployment.
 - WI-B11 Guide pages, demo and site updates, in the Inlay repo.
 
@@ -270,7 +274,7 @@ Order: C1 → C2 → C3. C4 and C5 follow and do not block Track B. C6 and C7 co
 ## Open questions
 
 - OQ-1 Is on-premises Exchange needed? If yes, it is a separate connector.
-- OQ-2 Does the booking app take payments or team round-robin in its first version? This plan
+- OQ-2 Does the booking module take payments or team round-robin in its first version? This plan
   assumes no.
 - OQ-3 The name of the meeting and booking product, if it is not "Inlay".
 - OQ-4 Which Dovetail adapters must carry signals in the first version (WI-C6)?
@@ -282,3 +286,5 @@ Order: C1 → C2 → C3. C4 and C5 follow and do not block Track B. C6 and C7 co
 - 2026-12-11 · Answers from Joe: WebRTC in Dovetail with data channels (Track C), Google Calendar
   ships with the others, livery for one brand now and many later, rented servers, LiveKit, booking
   in Inlay, the tracks start together.
+- 2026-12-11 · Booking and meetings are modules, not apps (DEC-12). A reference host app mounts
+  both.
