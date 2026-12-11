@@ -7,7 +7,7 @@
     "types": ["node"],
     "emitDeclarationOnly": true
   },
-  "include": ["src"],
+  "include": ["src", "src/.generated/*.ts"],
   "references": [
     {
       "path": "../core"

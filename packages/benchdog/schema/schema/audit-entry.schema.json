@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ember-workbench.dev/benchdog/schema/audit-entry.schema.json",
+  "title": "Benchdog audit entry",
+  "type": "object",
+  "required": ["seq", "at", "environment", "action", "actor", "source", "prevHash", "hash"],
+  "additionalProperties": false,
+  "properties": {
+    "seq": { "type": "integer", "minimum": 1 },
+    "at": { "type": "string", "format": "date-time" },
+    "environment": { "type": "string", "minLength": 1 },
+    "flag": { "type": "string" },
+    "segment": { "type": "string" },
+    "action": {
+      "enum": [
+        "flag.create",
+        "flag.update",
+        "flag.delete",
+        "flag.promote",
+        "flag.kill",
+        "segment.create",
+        "segment.update",
+        "segment.delete",
+        "approval.request",
+        "approval.approve",
+        "approval.reject",
+        "schedule.apply",
+        "rollout.step",
+        "rollout.halted",
+        "rollout.completed"
+      ]
+    },
+    "actor": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+    },
+    "source": { "enum": ["dashboard", "api", "cli", "code", "worker", "external"] },
+    "reason": { "type": "string" },
+    "before": { "type": ["object", "null"] },
+    "after": { "type": ["object", "null"] },
+    "prevHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

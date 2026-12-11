@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ember-workbench.dev/benchdog/schema/authz/query-plan.schema.json",
+  "title": "Query plan (SPEC 11.7)",
+  "anyOf": [
+    {
+      "enum": ["always", "never"]
+    },
+    {
+      "type": "object",
+      "required": ["condition"],
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "$ref": "condition.schema.json"
+        }
+      }
+    }
+  ]
+}

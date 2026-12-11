@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ember-workbench.dev/benchdog/schema/client-payload.schema.json",
+  "title": "Benchdog client payload",
+  "type": "object",
+  "required": ["flags"],
+  "additionalProperties": false,
+  "properties": {
+    "environment": { "type": "string" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "flags": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["value", "variation"],
+        "additionalProperties": false,
+        "properties": { "value": true, "variation": { "type": ["string", "null"] } }
+      }
+    },
+    "rules": { "$ref": "observe-rules.schema.json" }
+  }
+}

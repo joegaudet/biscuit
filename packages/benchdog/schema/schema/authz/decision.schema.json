@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ember-workbench.dev/benchdog/schema/authz/decision.schema.json",
+  "title": "Decision (SPEC 11.5)",
+  "type": "object",
+  "required": ["allow", "reason"],
+  "additionalProperties": false,
+  "properties": {
+    "allow": {
+      "type": "boolean"
+    },
+    "reason": {
+      "enum": ["ALLOW", "DENY", "NO_MATCH", "ERROR"]
+    },
+    "policy": {
+      "type": "string"
+    },
+    "trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["step", "name", "matched"],
+        "additionalProperties": false,
+        "properties": {
+          "step": {
+            "enum": ["deny", "role", "permission", "allow"]
+          },
+          "name": {
+            "type": "string"
+          },
+          "matched": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "ALLOW"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "allow": {
+            "const": true
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "allow": {
+            "const": false
+          }
+        }
+      }
+    }
+  ]
+}

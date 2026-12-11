@@ -1,0 +1,2052 @@
+openapi: 3.1.0
+info:
+  title: Benchdog admin and client API
+  version: '1'
+  description: |
+    Every Benchdog host (the Rails engine, the Django app, the TypeScript middlewares and the
+    Benchdog server) serves this API under its mount path, for example `/benchdog/api`. The
+    dashboard uses only this API. The contract suite (Phase 4) runs against each host.
+
+    The host authenticates the request. Benchdog maps the user to a role for each environment:
+    `viewer` reads, `editor` writes, `approver` approves, and `admin` does all of these and
+    manages protected environments.
+
+    Each write takes a `reason`, which goes into the audit log (SPEC section 8).
+  license:
+    name: MIT
+servers:
+  - url: /benchdog/api
+tags:
+  - name: meta
+  - name: flags
+  - name: segments
+  - name: audit
+  - name: audience
+  - name: approvals
+  - name: client
+  - name: observe
+    description: |
+      The Observe query routes. A host serves them when it has an Observe store. Without one,
+      each route gives `404`, and `GET /capabilities` gives `observe: false`. The environment of
+      a record is its resource attribute `deployment.environment.name`. The user needs the
+      `viewer` role in the environment.
+  - name: authz
+paths:
+  /capabilities:
+    get:
+      tags: [meta]
+      operationId: getCapabilities
+      summary: The capabilities of the backend
+      description: The dashboard hides the controls for capabilities that the backend does not have.
+      responses:
+        '200':
+          description: The capabilities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capabilities' }
+  /me:
+    get:
+      tags: [meta]
+      operationId: getMe
+      summary: The current user and the role in each environment
+      responses:
+        '200':
+          description: The current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /references:
+    get:
+      tags: [meta]
+      operationId: getReferences
+      summary: The places in the code that name each flag key
+      description: |
+        The host gives the output of `benchdog refs --json`. In production the source code is
+        usually not on the server, so the host makes this file at build time. Each signed-in user
+        with a role in at least one environment can read it. A host without references answers
+        `404` (`NOT_FOUND`). The dashboard then shows that references are not configured.
+      responses:
+        '200':
+          description: The code references
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/References' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /environments:
+    get:
+      tags: [meta]
+      operationId: listEnvironments
+      summary: The environments, in promotion order
+      responses:
+        '200':
+          description: The environments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [environments]
+                properties:
+                  environments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Environment' }
+  /environments/{env}/flags:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [flags]
+      operationId: getFlagSet
+      summary: The flag set of an environment
+      responses:
+        '200':
+          description: The flag set (SPEC section 2)
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: 'schema/flagset.schema.json' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/flags/{key}:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - $ref: '#/components/parameters/key'
+    get:
+      tags: [flags]
+      operationId: getFlag
+      summary: One flag
+      responses:
+        '200':
+          description: The flag
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: 'schema/flag.schema.json' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [flags]
+      operationId: putFlag
+      summary: Create or replace a flag
+      description: |
+        Send `If-Match` with the ETag from a read, so that a change from another user is not
+        lost. A protected environment answers `202` with an approval request.
+      parameters:
+        - $ref: '#/components/parameters/ifMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [flag, reason]
+              properties:
+                flag: { $ref: 'schema/flag.schema.json' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The saved flag
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: 'schema/flag.schema.json' }
+        '202': { $ref: '#/components/responses/ApprovalPending' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [flags]
+      operationId: deleteFlag
+      summary: Delete a flag
+      parameters:
+        - $ref: '#/components/parameters/ifMatch'
+        - $ref: '#/components/parameters/reason'
+      responses:
+        '204': { description: Deleted }
+        '202': { $ref: '#/components/responses/ApprovalPending' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/flags/{key}/kill:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - $ref: '#/components/parameters/key'
+    post:
+      tags: [flags]
+      operationId: killFlag
+      summary: Turn the flag off in this environment, or in all environments
+      description: The kill switch never waits for an approval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+                allEnvironments: { type: boolean, default: false }
+      responses:
+        '200':
+          description: The flag after the change
+          content:
+            application/json:
+              schema: { $ref: 'schema/flag.schema.json' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/flags/{key}/promote:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - $ref: '#/components/parameters/key'
+    post:
+      tags: [flags]
+      operationId: promoteFlag
+      summary: Copy the flag from this environment to another environment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to, reason]
+              properties:
+                to: { type: string }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The flag in the target environment
+          content:
+            application/json:
+              schema: { $ref: 'schema/flag.schema.json' }
+        '202': { $ref: '#/components/responses/ApprovalPending' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/segments/{name}:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - name: name
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [segments]
+      operationId: putSegment
+      summary: Create or replace a segment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expression, reason]
+              properties:
+                expression: { $ref: 'schema/flag.schema.json#/$defs/expression' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: Saved }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [segments]
+      operationId: deleteSegment
+      summary: Delete a segment
+      description: A segment that a flag uses cannot be deleted (`409`).
+      parameters:
+        - $ref: '#/components/parameters/reason'
+      responses:
+        '204': { description: Deleted }
+        '409': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/audit:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [audit]
+      operationId: listAudit
+      summary: Audit entries, newest first
+      parameters:
+        - { name: flag, in: query, schema: { type: string } }
+        - { name: actor, in: query, schema: { type: string } }
+        - {
+            name: before,
+            in: query,
+            description: Entries with a lower seq,
+            schema: { type: integer },
+          }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 500, default: 50 },
+          }
+      responses:
+        '200':
+          description: A page of entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items: { $ref: 'schema/audit-entry.schema.json' }
+                  next:
+                    { type: [integer, 'null'], description: The `before` value for the next page }
+  /environments/{env}/audit/export:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [audit]
+      operationId: exportAudit
+      summary: The whole audit log, oldest first, as a file
+      parameters:
+        - { name: format, in: query, schema: { enum: [json, csv], default: json } }
+      responses:
+        '200':
+          description: The log
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: 'schema/audit-entry.schema.json' } }
+            text/csv:
+              schema: { type: string }
+  /environments/{env}/audit/verify:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [audit]
+      operationId: verifyAudit
+      summary: Verify the hash chain (SPEC section 8)
+      responses:
+        '200':
+          description: The result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChainResult' }
+  /environments/{env}/approvals:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [approvals]
+      operationId: listApprovals
+      summary: Open approval requests
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approvals]
+                properties:
+                  approvals:
+                    type: array
+                    items: { $ref: '#/components/schemas/Approval' }
+  /environments/{env}/approvals/{id}/{decision}:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: decision, in: path, required: true, schema: { enum: [approve, reject] } }
+    post:
+      tags: [approvals]
+      operationId: decideApproval
+      summary: Approve or reject a request
+      description: The person who made the request cannot approve it (`403`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The request after the decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Approval' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /cron/schedules:
+    post:
+      tags: [meta]
+      operationId: runSchedules
+      summary: Apply the due schedule steps in each environment
+      description: |
+        For hosts with no long-running process (serverless). A cron job calls it with
+        `Authorization: Bearer <cronSecret>`. Each applied step is a `schedule.apply` audit entry.
+      responses:
+        '200':
+          description: The flag keys that changed, by environment
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [applied]
+                properties:
+                  applied:
+                    type: object
+                    additionalProperties: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /cron/rollouts:
+    post:
+      tags: [meta]
+      operationId: runRollouts
+      summary: Check the guards, and complete the rollouts that held at 100% for 24 hours
+      description: |
+        A cron job calls it with `Authorization: Bearer <cronSecret>`. A guard with a breach
+        halts the rollout or rolls it back one step: a `rollout.halted` entry. A flag at 100% for
+        24 hours with no halt gets one `rollout.completed` entry. The actor is `benchdog:guards`.
+      parameters:
+        - name: to
+          in: query
+          description: The time of the check (ISO). Default now.
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The halts and the completed rollouts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [halted, completed]
+                properties:
+                  halted:
+                    type: array
+                    items:
+                      type: object
+                      required: [environment, flag, guard, variation]
+                      properties:
+                        environment: { type: string }
+                        flag: { type: string }
+                        guard: { type: string }
+                        variation: { type: string }
+                  completed:
+                    type: array
+                    items:
+                      type: object
+                      required: [environment, flag]
+                      properties:
+                        environment: { type: string }
+                        flag: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+  /metrics:
+    post:
+      tags: [flags]
+      operationId: recordMetrics
+      summary: Record counters and timings for each variation of a flag
+      description: |
+        The user needs a role in the environment. The flag and the variation must exist. The
+        server sets the time of each sample. Without a metric store, the route gives 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, samples]
+              properties:
+                environment: { type: string }
+                samples:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [flag, variation, metric, count, sum]
+                    properties:
+                      flag: { type: string }
+                      variation: { type: string }
+                      metric: { type: string, pattern: '^[a-z0-9][a-z0-9._-]{0,63}$' }
+                      count: { type: integer, minimum: 0 }
+                      sum: { type: number, minimum: 0 }
+      responses:
+        '204': { description: The samples are recorded }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/guards:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [flags]
+      operationId: listGuards
+      summary: The guards of the rollouts, each with its health now
+      responses:
+        '200':
+          description: The guards
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guards]
+                properties:
+                  guards:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Guard'
+                        - type: object
+                          required: [health]
+                          properties:
+                            health: { $ref: '#/components/schemas/GuardHealth' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/guards/{id}:
+    parameters:
+      - $ref: '#/components/parameters/env'
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' }
+    put:
+      tags: [flags]
+      operationId: putGuard
+      summary: Add or change a guard (editor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Guard' }
+      responses:
+        '200':
+          description: The stored guard
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Guard' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [flags]
+      operationId: deleteGuard
+      summary: Delete a guard (editor)
+      responses:
+        '204': { description: The guard is deleted }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /environments/{env}/usage:
+    parameters:
+      - $ref: '#/components/parameters/env'
+    get:
+      tags: [flags]
+      operationId: getUsage
+      summary: When each flag was last evaluated, and which flags are stale
+      responses:
+        '200':
+          description: Usage by flag key
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [flags]
+                properties:
+                  flags:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required: [stale]
+                      properties:
+                        lastEvaluatedAt: { type: [string, 'null'] }
+                        lastVariation: { type: [string, 'null'] }
+                        count: { type: integer }
+                        stale: { type: boolean }
+                        staleReason: { type: string }
+  /audience:
+    get:
+      tags: [audience]
+      operationId: getAudience
+      summary: The groups and the actor types that the dashboard shows
+      description: |
+        The list of groups has the keys of `audience.groups`, the keys of the group registry of the
+        host, and each group name that only a flag of the environment uses. The list is in key
+        order. The user needs a role in the environment (`viewer` or higher). A host with no
+        `audience` option gives empty lists and `actorLookup: false`.
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The audience
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Audience' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /actors:
+    get:
+      tags: [audience]
+      operationId: findActors
+      summary: Find actors by text or by exact ids
+      description: |
+        The host decides which actors the user can see, because each user with a role can call this
+        route. Send `q` or `ids`. If both are present, `ids` wins and `q` is not used. A request
+        with neither gives `422` (`INVALID`). An empty `q` is valid. The user needs a role in at
+        least one environment. A host with no `lookupActors` function gives an empty list.
+      parameters:
+        - name: q
+          in: query
+          description: A text search
+          schema: { type: string }
+        - name: ids
+          in: query
+          description: Exact actor ids, separated by commas. The host reads the first 50 ids only.
+          schema: { type: string, example: 'user:1,user:2' }
+        - name: type
+          in: query
+          description: Only actors of this type
+          schema: { type: string }
+        - name: limit
+          in: query
+          description: |
+            A value outside 1 through 50 is moved to the nearest limit. A value that is not a
+            number is the default. With `ids`, the default is the number of ids.
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: The actors that the lookup found, cut to the limit
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [actors]
+                properties:
+                  actors:
+                    type: array
+                    items: { $ref: '#/components/schemas/ActorMatch' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /flags/{key}/check:
+    parameters:
+      - $ref: '#/components/parameters/key'
+    get:
+      tags: [audience]
+      operationId: checkFlag
+      summary: Say if a flag is on for one actor, and why
+      description: |
+        The check evaluates the flag with an actor that has an id only. An expression or a group
+        predicate that reads an attribute sees no attribute, so the answer can differ from
+        production. A percentage-of-time gate is random. The user needs a role in the environment
+        (`viewer` or higher).
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - name: actor
+          in: query
+          required: true
+          description: A full actor id, for example `user:42`
+          schema: { type: string }
+      responses:
+        '200':
+          description: The result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, reason]
+                properties:
+                  enabled: { type: boolean }
+                  reason: { type: string, description: The step that decided, in words }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /client:
+    get:
+      tags: [client]
+      operationId: getClientPayload
+      summary: The flag values for the current actor
+      description: |
+        The host finds the actor from the request (its session or token). Only flags with the
+        tag `client` are in the payload (SPEC section 9).
+      parameters:
+        - { name: env, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: The payload
+          content:
+            application/json:
+              schema: { $ref: 'schema/client-payload.schema.json' }
+  /stream:
+    get:
+      tags: [client]
+      operationId: streamChanges
+      summary: Server-sent events for flag changes
+      description: |
+        Each event is `event: change` with `data: {"environment": "...", "flags": ["key", ...]}`.
+        A client then reads the payload again. A comment line every 25 seconds keeps the
+        connection open.
+      parameters:
+        - { name: env, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: The event stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+  /observe/events:
+    get:
+      tags: [observe]
+      operationId: getEventCounts
+      summary: The count of each event name in each time bucket
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - name: interval
+          in: query
+          schema: { enum: [hour, day], default: day }
+        - name: name
+          in: query
+          description: Only this event name.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The counts, sorted by bucket and then by name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [counts]
+                properties:
+                  counts:
+                    type: array
+                    items: { $ref: '#/components/schemas/EventCount' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/events/rejects:
+    get:
+      tags: [observe]
+      operationId: getRejectCounts
+      summary: The rejected events, counted by name and reason (OBSERVE.md section 8.1)
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+      responses:
+        '200':
+          description: The counts, sorted by name and then by reason
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rejects]
+                properties:
+                  rejects:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, reason, count]
+                      properties:
+                        name: { type: string }
+                        reason: { type: string, description: '`<code> <path>`' }
+                        count: { type: integer, minimum: 1 }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/config:
+    get:
+      tags: [observe]
+      operationId: getObserveConfig
+      summary: The Observe rules and the events file of an environment
+      description: A host with no Observe config store gives `404`.
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The config
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObserveConfig' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/config/audit:
+    get:
+      tags: [observe]
+      operationId: getObserveConfigAudit
+      summary: The audit log of the Observe config, oldest first
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [seq, at, environment, action, actor, source, before, after]
+                      properties:
+                        seq: { type: integer, minimum: 1 }
+                        at: { type: string, format: date-time }
+                        environment: { type: string }
+                        action:
+                          {
+                            enum:
+                              [
+                                observe.rules,
+                                observe.events,
+                                observe.experiment,
+                                observe.subject.delete,
+                              ],
+                          }
+                        actor:
+                          type: object
+                          required: [id]
+                          properties: { id: { type: string }, name: { type: string } }
+                        source: { type: string }
+                        reason: { type: string }
+                        before: {}
+                        after: {}
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/rules:
+    put:
+      tags: [observe]
+      operationId: putObserveRules
+      summary: Replace the Observe rules of an environment
+      description: |
+        Needs the `admin` role. Each custom pattern must be in the portable subset (OBSERVE.md
+        section 4.4). A rule set with a `hash` rule needs a salt of 32 bytes or more, because the
+        Collector `hmac-sha256` needs it. With no salt, the server makes one (64 hex characters).
+        `GET /client` then serves these rules.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, rules, reason]
+              properties:
+                environment: { type: string }
+                rules: { $ref: 'schema/observe-rules.schema.json' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The config after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObserveConfig' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/events-schema:
+    put:
+      tags: [observe]
+      operationId: putEventsSchema
+      summary: Replace the events file of an environment
+      description: Needs the `admin` role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, events, reason]
+              properties:
+                environment: { type: string }
+                events: { $ref: 'schema/events.schema.json' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The config after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObserveConfig' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/consent:
+    post:
+      tags: [observe]
+      operationId: recordConsent
+      summary: Record a consent choice (the consent log)
+      description: |
+        No sign-in is needed: the browser SDK calls it. The subject is the actor of the request
+        (as for `GET /client`), else `anonymousId`, else empty (the cookieless mode).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice, gpc, version]
+              properties:
+                environment: { type: string }
+                anonymousId: { type: string }
+                choice:
+                  oneOf:
+                    - type: 'null'
+                    - type: object
+                      additionalProperties: false
+                      properties:
+                        analytics: { type: boolean }
+                        replay: { type: boolean }
+                        marketing: { type: boolean }
+                gpc: { type: boolean }
+                version: { type: string, minLength: 1 }
+      responses:
+        '204': { description: Recorded }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/identify:
+    post:
+      tags: [observe]
+      operationId: identify
+      summary: Link an anonymous id to the actor of the request (an alias)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [anonymousId]
+              properties:
+                environment: { type: string }
+                anonymousId: { type: string, minLength: 1 }
+      responses:
+        '204': { description: Linked }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/subjects/{subject}:
+    parameters:
+      - name: subject
+        in: path
+        required: true
+        description: An actor id or an anonymous id
+        schema: { type: string }
+      - $ref: '#/components/parameters/environmentQuery'
+    get:
+      tags: [observe]
+      operationId: exportSubject
+      summary: All that Observe keeps about one person (GDPR and CCPA access)
+      description: Needs the `admin` role. The ids are the subject and the ids that an alias links.
+      responses:
+        '200':
+          description: The export
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subject, ids, consent, aliases, events]
+                properties:
+                  subject: { type: string }
+                  ids: { type: array, items: { type: string } }
+                  consent: { type: array, items: { type: object } }
+                  aliases: { type: array, items: { type: object } }
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/LogRecord' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [observe]
+      operationId: deleteSubject
+      summary: Delete all that Observe keeps about one person (GDPR and CCPA erasure)
+      description: |
+        Needs the `admin` role. It deletes the events, logs, spans, aliases and consent entries of
+        the subject and the ids that an alias links. The Observe audit log gets an entry
+        `observe.subject.delete`.
+      parameters:
+        - $ref: '#/components/parameters/reason'
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/experiments:
+    get:
+      tags: [observe]
+      operationId: listExperiments
+      summary: The experiments of an environment
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The experiments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [experiments]
+                properties:
+                  experiments:
+                    type: array
+                    items: { $ref: '#/components/schemas/Experiment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/experiments/{experiment}:
+    put:
+      tags: [observe]
+      operationId: putExperiment
+      summary: Add or replace an experiment
+      description: |
+        Needs the `editor` role. The flag must exist in the environment and have the control and
+        each treatment as variations. The Observe audit log gets an `observe.experiment` entry.
+      parameters:
+        - { name: experiment, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment, experiment, reason]
+              properties:
+                environment: { type: string }
+                experiment: { $ref: '#/components/schemas/Experiment' }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The experiment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Experiment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/experiments/{experiment}/results:
+    get:
+      tags: [observe]
+      operationId: getExperimentResults
+      summary: The results of an experiment (OBSERVE.md section 10)
+      description: |
+        The units with a first exposure from `startedAt` to `to`. For each metric and treatment:
+        the CUPED-adjusted effect, the always-valid interval and p-value (mSPRT, with
+        `tau2 = minimumEffect^2`), and if a guardrail is harmful. Also the sample ratio check.
+      parameters:
+        - { name: experiment, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/environmentQuery'
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: The results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, status, from, to, arms, srm, metrics]
+                properties:
+                  key: { type: string }
+                  status: { type: string }
+                  from: { type: string }
+                  to: { type: string }
+                  arms: { type: object, additionalProperties: { type: integer } }
+                  srm:
+                    type: object
+                    properties: { p: { type: number }, mismatch: { type: boolean } }
+                  metrics: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/experiments/check:
+    post:
+      tags: [observe]
+      operationId: checkExperiments
+      summary: Stop the running experiments that a guardrail finds harmful
+      description: |
+        For a cron job, with `Authorization: Bearer <cron secret>`, as `POST /cron/schedules`.
+        The actor `benchdog:experiments` sets the fallthrough of the flag to the control, or asks
+        for an approval in a protected environment, and stops the experiment.
+      responses:
+        '200':
+          description: The stopped experiments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stopped]
+                properties:
+                  stopped:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        environment: { type: string }
+                        experiment: { type: string }
+                        metric: { type: string }
+                        approval: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /observe/traces:
+    get:
+      tags: [observe]
+      operationId: searchTraces
+      summary: The traces of a search, newest first, and the facets of the same search
+      description: >-
+        A trace matches when one of its spans matches `service`, `name`, `errors` and
+        `minDurationMs`, and the trace matches `release` and `maxDurationMs`. The facets count all
+        the traces of the search, not only the first `limit` traces (FR-10 of the code links PRD).
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - name: service
+          in: query
+          description: The `service.name` of the span.
+          schema: { type: string }
+        - name: name
+          in: query
+          description: Text that the span name contains, in any letter case.
+          schema: { type: string }
+        - name: errors
+          in: query
+          description: With `true`, only spans with the status `Error`.
+          schema: { type: boolean }
+        - name: minDurationMs
+          in: query
+          description: Only spans of this duration or longer, in ms.
+          schema: { type: number, minimum: 0 }
+        - name: maxDurationMs
+          in: query
+          description: >-
+            Only traces of this duration or shorter, in ms. It must not be less than
+            `minDurationMs`.
+          schema: { type: number, minimum: 0 }
+        - name: release
+          in: query
+          description: >-
+            Only traces with a span of this release (`service.version`). The span can be another
+            span than the span that matches the other filters.
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: The traces and the facets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [traces, facets]
+                properties:
+                  traces:
+                    type: array
+                    items: { $ref: '#/components/schemas/TraceSummary' }
+                  facets: { $ref: '#/components/schemas/TraceFacets' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/traces/{traceId}:
+    get:
+      tags: [observe]
+      operationId: getTrace
+      summary: The spans of one trace, in start order, with the code metadata of their releases
+      description: >-
+        The route gives the first 20,000 spans by start time, and `truncated: true` for a larger
+        trace. A browser span with a code origin in a minified file (a URL) gets the original
+        file, line, column and function from the source maps of its release.
+      parameters:
+        - name: traceId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[0-9a-f]{32}$' }
+        - $ref: '#/components/parameters/environmentQuery'
+      responses:
+        '200':
+          description: The spans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [spans, releases, codeHosts, truncated]
+                properties:
+                  spans:
+                    type: array
+                    items: { $ref: '#/components/schemas/Span' }
+                  releases:
+                    type: object
+                    description: >-
+                      The code metadata of each `<service>@<release>` of the spans: the stored
+                      metadata, else the `vcs.*` resource attributes. A stored value wins.
+                    additionalProperties: { $ref: '#/components/schemas/ReleaseCode' }
+                  codeHosts:
+                    type: object
+                    description: The code hosts of the server config, with the kind of their links.
+                    additionalProperties: { enum: [github, gitlab, bitbucket] }
+                  truncated:
+                    type: boolean
+                    description: The trace has more than 20,000 spans.
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/logs:
+    get:
+      tags: [observe]
+      operationId: getLogs
+      summary: Log records (not events), newest first
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - $ref: '#/components/parameters/from'
+        - $ref: '#/components/parameters/to'
+        - name: q
+          in: query
+          description: Text that the body contains, in any letter case.
+          schema: { type: string }
+        - name: traceId
+          in: query
+          schema: { type: string }
+        - name: spanId
+          in: query
+          schema: { type: string }
+        - name: codeFile
+          in: query
+          description: >-
+            The code file of the record (schema 007): the same file, or a path that ends with `/`
+            and the file.
+          schema: { type: string }
+        - name: codeLine
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        '200':
+          description: The log records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logs]
+                properties:
+                  logs:
+                    type: array
+                    items: { $ref: '#/components/schemas/LogRecord' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /observe/code:
+    get:
+      tags: [observe]
+      operationId: getCode
+      summary: The telemetry of the files, or of the lines of one file (the Code page)
+      description: >-
+        With no `file`, the files with telemetry in the range, the most errors first (at most
+        200). With `file`, each line of the file with telemetry, in line order (at most 500). The
+        file matches the code file of a record when it is the same, or when the code file ends
+        with `/` and the file. `line` gives only that line. The range is `days`, or `from` and
+        `to`.
+      parameters:
+        - $ref: '#/components/parameters/environmentQuery'
+        - name: file
+          in: query
+          schema: { type: string }
+        - name: line
+          in: query
+          description: Needs `file`.
+          schema: { type: integer, minimum: 1 }
+        - name: days
+          in: query
+          schema: { enum: [1, 7, 14], default: 7 }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: release
+          in: query
+          schema: { type: string }
+        - name: service
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: The files, or the lines of the file
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [files]
+                    properties:
+                      files:
+                        type: array
+                        items: { $ref: '#/components/schemas/CodeFile' }
+                  - type: object
+                    required: [file, service, lines]
+                    properties:
+                      file: { type: string }
+                      service: { type: string, description: 'The service of the most lines' }
+                      lines:
+                        type: array
+                        items: { $ref: '#/components/schemas/CodeLine' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  # Authz (AUTHZ_PLAN.md A6). A host serves these routes only when it has Authz.
+  /authz/roles:
+    get:
+      tags: [authz]
+      operationId: listAuthzRoles
+      summary: The code roles, the store roles and the roles in effect (SPEC 11.10)
+      responses:
+        '200':
+          description: The roles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, store, roles]
+                properties:
+                  code: { $ref: '#/components/schemas/AuthzRoles' }
+                  store: { $ref: '#/components/schemas/AuthzRoles' }
+                  roles: { $ref: '#/components/schemas/AuthzRoles' }
+  /authz/roles/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [authz]
+      operationId: putAuthzRole
+      summary: Add or change a store role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permissions, reason]
+              properties:
+                permissions: { type: array, items: { type: string } }
+                description: { type: string }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The role }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [authz]
+      operationId: deleteAuthzRole
+      summary: Delete a store role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204': { description: Deleted }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /authz/grants:
+    get:
+      tags: [authz]
+      operationId: listAuthzGrants
+      summary: The grants, or the grants of one subject
+      parameters:
+        - { name: subject, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: The grants
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grants]
+                properties:
+                  grants: { type: array, items: { $ref: 'schema/authz/grant.schema.json' } }
+    post:
+      tags: [authz]
+      operationId: addAuthzGrant
+      summary: Add a grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthzGrantChange' }
+      responses:
+        '201': { description: The grant }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /authz/grants/revoke:
+    post:
+      tags: [authz]
+      operationId: revokeAuthzGrant
+      summary: Revoke a grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthzGrantChange' }
+      responses:
+        '200': { description: The grant }
+        '202': { $ref: '#/components/responses/AuthzApprovalPending' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /authz/subjects/{subject}/effective:
+    get:
+      tags: [authz]
+      operationId: authzEffective
+      summary: The effective roles and permissions of a subject for a target (SPEC 11.4)
+      parameters:
+        - { name: subject, in: path, required: true, schema: { type: string } }
+        - { name: tenant, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string } }
+        - { name: id, in: query, schema: { type: string } }
+      responses:
+        '200': { description: The roles and the permission patterns }
+  /authz/explain:
+    post:
+      tags: [authz]
+      operationId: authzExplain
+      summary: A decision with its explain trace (SPEC 11.6)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, action, resource]
+              properties:
+                subject: { type: string }
+                action: { type: string }
+                resource: { $ref: 'schema/authz/resource.schema.json' }
+                context: { type: object }
+      responses:
+        '200':
+          description: The decision
+          content:
+            application/json:
+              schema: { $ref: 'schema/authz/decision.schema.json' }
+  /authz/audit:
+    get:
+      tags: [authz]
+      operationId: authzAudit
+      summary: The authz audit chain and its check (SPEC 11.10)
+      responses:
+        '200': { description: The entries and the chain result }
+  /authz/approvals:
+    get:
+      tags: [authz]
+      operationId: listAuthzApprovals
+      summary: Authz approval requests
+      parameters:
+        - { name: state, in: query, schema: { enum: [pending, rejected, applied] } }
+      responses:
+        '200': { description: The requests }
+  /authz/approvals/{id}/{decision}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: decision, in: path, required: true, schema: { enum: [approve, reject] } }
+    post:
+      tags: [authz]
+      operationId: decideAuthzApproval
+      summary: Approve or reject an authz change
+      description: The person who made the request cannot decide it (`403`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The request after the decision }
+        '409': { $ref: '#/components/responses/Problem' }
+  /authz/me:
+    get:
+      tags: [authz]
+      operationId: authzMe
+      summary: The dashboard permissions of the signed-in user, for each environment
+      responses:
+        '200': { description: The permissions for each environment }
+  /authz/users:
+    get:
+      tags: [authz]
+      operationId: listAuthzUsers
+      summary: The users
+      description: >-
+        With a directory adapter, the users of the IdP (`q` and `cursor` go to the IdP). With no
+        directory adapter, the subjects of the grants.
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: The users, and the cursor of the next page }
+  /authz/users/invite:
+    post:
+      tags: [authz]
+      operationId: inviteAuthzUser
+      summary: Invite a user through the IdP directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, reason]
+              properties:
+                email: { type: string }
+                name: { type: string }
+                tenant: { type: string }
+                roles: { type: array, items: { type: string } }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '201': { description: The id of the new user, when the IdP gives it }
+        '404': { $ref: '#/components/responses/Problem' }
+  /authz/users/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [authz]
+      operationId: getAuthzUser
+      summary: A user of the IdP directory
+      responses:
+        '200': { description: The user }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [authz]
+      operationId: removeAuthzUser
+      summary: Remove a user from the IdP directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204': { description: Removed }
+  /authz/users/{id}/{change}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: change, in: path, required: true, schema: { enum: [block, unblock] } }
+    post:
+      tags: [authz]
+      operationId: blockAuthzUser
+      summary: Block or unblock a user in the IdP directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The id of the user }
+  /authz/users/{id}/idp-roles:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [authz]
+      operationId: setAuthzUserIdpRoles
+      summary: Set the roles that the IdP gives to a user
+      description: Clerk and WorkOS roles are organization roles, so they need a tenant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roles, reason]
+              properties:
+                roles: { type: array, items: { type: string } }
+                tenant: { type: string }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { description: The id and the roles }
+components:
+  parameters:
+    env:
+      name: env
+      in: path
+      required: true
+      schema: { type: string }
+    key:
+      name: key
+      in: path
+      required: true
+      schema: { $ref: 'schema/flag.schema.json#/$defs/flagKey' }
+    ifMatch:
+      name: If-Match
+      in: header
+      schema: { type: string }
+    environmentQuery:
+      name: environment
+      in: query
+      required: true
+      description: The environment name. An unknown name gives `404`.
+      schema: { type: string }
+    from:
+      name: from
+      in: query
+      required: true
+      description: The start of the time range (in the range), ISO 8601. The range is 400 days or less.
+      schema: { type: string, format: date-time }
+    to:
+      name: to
+      in: query
+      required: true
+      description: The end of the time range (not in the range), ISO 8601. It is after `from`.
+      schema: { type: string, format: date-time }
+    reason:
+      name: reason
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/Reason' }
+  headers:
+    ETag:
+      description: A version tag for optimistic writes
+      schema: { type: string }
+  responses:
+    AuthzApprovalPending:
+      description: Authz changes need an approval. The change waits for a second person.
+    Problem:
+      description: An error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ApprovalPending:
+      description: The environment is protected. The change waits for an approval.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Approval' }
+  schemas:
+    Guard:
+      type: object
+      required: [id, flag, metric, control, maxIncrease, minCount, windowMinutes, action]
+      properties:
+        id: { type: string }
+        flag: { type: string }
+        metric: { type: string }
+        control: { type: string, description: The variation to compare with }
+        maxIncrease: { type: number, minimum: 0, description: 0.2 is 20% above the control }
+        minCount: { type: integer, minimum: 1 }
+        windowMinutes: { type: integer, minimum: 1, maximum: 1440 }
+        action: { type: string, enum: [halt, rollback] }
+    GuardHealth:
+      type: object
+      required: [state, control, variations]
+      properties:
+        state: { type: string, enum: [ok, breach, waiting] }
+        control:
+          type: object
+          properties:
+            variation: { type: string }
+            count: { type: integer }
+            mean: { type: [number, 'null'] }
+        variations:
+          type: array
+          items:
+            type: object
+            properties:
+              variation: { type: string }
+              count: { type: integer }
+              mean: { type: [number, 'null'] }
+              breach: { type: boolean }
+    AuthzRoles:
+      type: object
+      additionalProperties:
+        type: object
+        required: [permissions]
+        properties:
+          permissions: { type: array, items: { type: string } }
+          description: { type: string }
+    AuthzGrantChange:
+      type: object
+      required: [grant, reason]
+      properties:
+        grant: { $ref: 'schema/authz/grant.schema.json' }
+        reason: { $ref: '#/components/schemas/Reason' }
+    Reason:
+      type: string
+      minLength: 1
+      maxLength: 1000
+    Capability:
+      enum:
+        - boolean
+        - actors
+        - groups
+        - percentageOfActors
+        - percentageOfTime
+        - expressions
+        - variants
+        - jsonValues
+        - segments
+        - environments
+        - schedules
+        - approvals
+        - prerequisites
+        - nativeAudit
+        - write
+    Capabilities:
+      type: object
+      required: [backend, capabilities]
+      properties:
+        backend: { type: string, description: 'For example `benchdog-prisma` or `flipper`' }
+        capabilities:
+          type: array
+          items: { $ref: '#/components/schemas/Capability' }
+          uniqueItems: true
+        audience:
+          type: boolean
+          description: The API has `/audience`, `/actors` and `/flags/{key}/check`
+        observe:
+          type: boolean
+          description: The API has the Observe query routes (`/observe/...`)
+    Metric:
+      type: object
+      required: [id, event, aggregate, windowDays, direction]
+      properties:
+        id: { type: string, minLength: 1 }
+        event: { type: string, minLength: 1 }
+        aggregate: { enum: [count, sum, conversion] }
+        property: { type: string }
+        windowDays: { type: integer, minimum: 1, maximum: 90 }
+        direction: { enum: [increase, decrease] }
+    Experiment:
+      type: object
+      required: [key, flag, control, treatments, primary, guardrails, minimumEffect, status]
+      properties:
+        key: { type: string }
+        flag: { type: string }
+        control: { type: string }
+        treatments: { type: array, minItems: 1, items: { type: string } }
+        weights: { type: object, additionalProperties: { type: number } }
+        primary: { $ref: '#/components/schemas/Metric' }
+        guardrails: { type: array, items: { $ref: '#/components/schemas/Metric' } }
+        minimumEffect: { type: number, exclusiveMinimum: 0 }
+        alpha: { type: number }
+        status: { enum: [draft, running, stopped] }
+        startedAt: { type: string, format: date-time }
+        stoppedReason: { type: string }
+    ObserveConfig:
+      type: object
+      required: [rules, events, experiments]
+      properties:
+        rules: { $ref: 'schema/observe-rules.schema.json' }
+        events:
+          oneOf:
+            - $ref: 'schema/events.schema.json'
+            - type: 'null'
+        experiments:
+          type: array
+          items: { $ref: '#/components/schemas/Experiment' }
+    Attributes:
+      type: object
+      description: Flat attributes. A value that is not a string is its string form.
+      additionalProperties: { type: string }
+    EventCount:
+      type: object
+      required: [name, bucket, count]
+      properties:
+        name: { type: string }
+        bucket: { type: string, format: date-time, description: The start of the bucket }
+        count: { type: integer, minimum: 1 }
+    TraceSummary:
+      type: object
+      required:
+        [
+          traceId,
+          start,
+          durationNs,
+          rootName,
+          rootService,
+          spanCount,
+          errorCount,
+          serviceCount,
+          services,
+        ]
+      properties:
+        traceId: { type: string }
+        start: { type: string, format: date-time, description: The start of the first span }
+        durationNs:
+          type: integer
+          description: From the start of the first span to the end of the last span.
+        rootName: { type: string, description: The span with no parent, else the first span }
+        rootService: { type: string }
+        spanCount: { type: integer }
+        errorCount: { type: integer }
+        serviceCount: { type: integer, description: The services with a span in the trace }
+        services:
+          type: object
+          description: >-
+            For each service of the trace, the sum of the durations of its spans in ms. A child
+            span that overlaps its parent counts twice, so the sum is not the exec time.
+          additionalProperties: { type: number }
+    TraceFacets:
+      type: object
+      required: [services, status, releases, durationsMs, p50Ms, p95Ms, p99Ms]
+      properties:
+        services:
+          type: object
+          description: For each service, the traces with a span of it.
+          additionalProperties: { type: integer }
+        status:
+          type: object
+          description: The traces with no error span, and with one or more.
+          required: [ok, error]
+          properties:
+            ok: { type: integer }
+            error: { type: integer }
+        releases:
+          type: object
+          description: For each release (`service.version`), the traces with a span of it.
+          additionalProperties: { type: integer }
+        durationsMs:
+          type: array
+          description: The durations of the traces in ms, for the histogram, at most 1,000 (a sample).
+          items: { type: number }
+        p50Ms: { type: number, description: The nearest-rank p50, or 0 with no trace }
+        p95Ms: { type: number }
+        p99Ms: { type: number }
+    Span:
+      type: object
+      required:
+        [
+          timestamp,
+          traceId,
+          spanId,
+          parentSpanId,
+          name,
+          kind,
+          serviceName,
+          durationNs,
+          statusCode,
+          statusMessage,
+          attributes,
+          resource,
+        ]
+      properties:
+        timestamp: { type: string, description: 'The start, ISO 8601 with nanoseconds' }
+        traceId: { type: string }
+        spanId: { type: string }
+        parentSpanId: { type: string, description: 'Empty for a root span' }
+        name: { type: string }
+        kind: { enum: [Unspecified, Internal, Server, Client, Producer, Consumer] }
+        serviceName: { type: string }
+        durationNs: { type: integer, minimum: 0 }
+        statusCode: { enum: [Unset, Ok, Error] }
+        statusMessage: { type: string }
+        attributes: { $ref: '#/components/schemas/Attributes' }
+        resource: { $ref: '#/components/schemas/Attributes' }
+    LogRecord:
+      type: object
+      required:
+        [
+          timestamp,
+          traceId,
+          spanId,
+          severityText,
+          severityNumber,
+          serviceName,
+          body,
+          eventName,
+          attributes,
+          resource,
+        ]
+      properties:
+        timestamp: { type: string, description: 'ISO 8601 with nanoseconds' }
+        traceId: { type: string }
+        spanId: { type: string }
+        severityText: { type: string }
+        severityNumber: { type: integer, minimum: 0, maximum: 24 }
+        serviceName: { type: string }
+        body: { type: string }
+        eventName: { type: string, description: 'Empty: the query routes give no events here' }
+        attributes: { $ref: '#/components/schemas/Attributes' }
+        resource: { $ref: '#/components/schemas/Attributes' }
+    ReleaseCode:
+      type: object
+      required: [pathMaps]
+      properties:
+        repositoryUrl: { type: string, format: uri }
+        commit: { type: string, pattern: '^[0-9a-f]{7,40}$' }
+        pathMaps:
+          type: array
+          items:
+            type: object
+            required: [from, to]
+            properties:
+              from: { type: string }
+              to: { type: string }
+    CodeFile:
+      type: object
+      required: [file, service, spans, errors, logs]
+      properties:
+        file: { type: string }
+        service: { type: string }
+        spans: { type: integer, minimum: 0 }
+        errors: { type: integer, minimum: 0, description: 'The error records of issues' }
+        logs: { type: integer, minimum: 0, description: 'The other log records' }
+    CodeLine:
+      type: object
+      required: [line, function, service, spans, p95Ms, errors, issues, logs]
+      properties:
+        line: { type: integer, minimum: 1 }
+        function: { type: string }
+        service: { type: string }
+        spans: { type: integer, minimum: 0 }
+        p95Ms: { type: number, minimum: 0 }
+        errors: { type: integer, minimum: 0 }
+        issues:
+          type: array
+          description: The fingerprints of the issues of the line, the most error records first.
+          items: { type: string }
+        logs:
+          type: object
+          description: The log records by level (severityText), not the error records of issues.
+          additionalProperties: { type: integer, minimum: 0 }
+        newestTraceId: { type: string }
+        newestReplayId: { type: string }
+        context:
+          type: object
+          description: The context lines of the newest error record of the line.
+          required: [start, hit, lines]
+          properties:
+            start: { type: integer, minimum: 1 }
+            hit: { type: integer, minimum: 1 }
+            lines: { type: array, items: { type: string } }
+    Audience:
+      type: object
+      required: [groups, actorTypes, actorLookup]
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, registered, flags]
+            properties:
+              key: { type: string }
+              description: { type: string }
+              registered:
+                { type: boolean, description: The key is in the group registry of the host }
+              flags:
+                type: array
+                description: The flags of the environment that have the key in `gates.groups`
+                items: { type: string }
+        actorTypes:
+          type: array
+          items:
+            type: object
+            required: [type, lookup]
+            properties:
+              type: { type: string, description: 'The part of an actor id before the colon' }
+              label: { type: string }
+              lookup: { type: boolean, description: The host has a lookup function }
+        actorLookup: { type: boolean, description: The host has a lookup function }
+    ActorMatch:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, description: 'A full actor id, for example `user:42`' }
+        name: { type: string }
+        note: { type: string }
+    Role:
+      enum: [viewer, editor, approver, admin]
+    References:
+      type: object
+      required: [root, generatedAt, references]
+      properties:
+        root: { type: string, description: The absolute directory that the search started from }
+        generatedAt: { type: string, format: date-time }
+        references:
+          type: object
+          description: The references for each flag key. An empty list means no code uses the flag.
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              required: [file, line, text]
+              properties:
+                file: { type: string, description: 'Relative to `root`, with `/`' }
+                line: { type: integer, minimum: 1 }
+                text: { type: string, description: The trimmed source line }
+    Me:
+      type: object
+      required: [user, roles]
+      properties:
+        user:
+          type: object
+          required: [id]
+          properties:
+            id: { type: string }
+            name: { type: string }
+        roles:
+          type: object
+          description: The role for each environment name
+          additionalProperties: { $ref: '#/components/schemas/Role' }
+    Environment:
+      type: object
+      required: [name, protected]
+      properties:
+        name: { type: string }
+        protected: { type: boolean, description: A change needs an approval }
+        promotesTo: { type: [string, 'null'] }
+    ChainResult:
+      oneOf:
+        - type: object
+          required: [valid]
+          properties:
+            valid: { const: true }
+        - type: object
+          required: [valid, seq, error]
+          properties:
+            valid: { const: false }
+            seq: { type: integer }
+            error: { enum: [SEQ_GAP, PREV_HASH_MISMATCH, HASH_MISMATCH] }
+    Approval:
+      type: object
+      required: [id, environment, state, requestedBy, change]
+      properties:
+        id: { type: string }
+        environment: { type: string }
+        state: { enum: [pending, approved, rejected, applied, expired] }
+        requestedBy: { type: string }
+        decidedBy: { type: [string, 'null'] }
+        reason: { type: string }
+        change:
+          type: object
+          description: The request that waits, as its operation and body
+          required: [operation]
+          properties:
+            operation: { type: string }
+            key: { type: string }
+            body: { type: object }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          enum:
+            - UNAUTHENTICATED
+            - FORBIDDEN
+            - NOT_FOUND
+            - CONFLICT
+            - PRECONDITION_FAILED
+            - INVALID
+            - CAPABILITY_MISSING

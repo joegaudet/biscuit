@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ember-workbench.dev/benchdog/schema/flagset.schema.json",
+  "title": "Benchdog flag set",
+  "type": "object",
+  "required": ["flags"],
+  "additionalProperties": false,
+  "properties": {
+    "environment": { "type": "string", "minLength": 1 },
+    "flags": {
+      "type": "object",
+      "propertyNames": { "$ref": "flag.schema.json#/$defs/flagKey" },
+      "additionalProperties": { "$ref": "flag.schema.json" }
+    },
+    "segments": {
+      "type": "object",
+      "additionalProperties": { "$ref": "flag.schema.json#/$defs/expression" }
+    }
+  }
+}

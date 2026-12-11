@@ -1,0 +1,419 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ember-workbench.dev/benchdog/schema/flag.schema.json",
+  "title": "Benchdog flag",
+  "type": "object",
+  "required": ["key"],
+  "additionalProperties": false,
+  "properties": {
+    "key": {
+      "$ref": "#/$defs/flagKey"
+    },
+    "type": {
+      "enum": ["boolean", "string", "number", "object"]
+    },
+    "variations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["key", "value"],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": true
+        }
+      }
+    },
+    "offVariation": {
+      "type": "string"
+    },
+    "onVariation": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "gates": {
+      "$ref": "#/$defs/gates"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "expression", "serve"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expression": {
+            "$ref": "#/$defs/expression"
+          },
+          "serve": {
+            "$ref": "#/$defs/serve"
+          }
+        }
+      }
+    },
+    "fallthrough": {
+      "$ref": "#/$defs/serve"
+    },
+    "prerequisites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["flag", "variation"],
+        "additionalProperties": false,
+        "properties": {
+          "flag": {
+            "$ref": "#/$defs/flagKey"
+          },
+          "variation": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "schedule": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["at", "set"],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "gates": {
+                "$ref": "#/$defs/gates"
+              },
+              "fallthrough": {
+                "$ref": "#/$defs/serve"
+              }
+            }
+          }
+        }
+      }
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": ["string", "number", "object"]
+          }
+        },
+        "required": ["type"],
+        "type": "object"
+      },
+      "then": {
+        "required": ["variations", "offVariation", "onVariation"],
+        "properties": {
+          "variations": true,
+          "offVariation": true,
+          "onVariation": true
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "string"
+          }
+        },
+        "required": ["type"],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "variations": {
+            "items": {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "number"
+          }
+        },
+        "required": ["type"],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "variations": {
+            "items": {
+              "properties": {
+                "value": {
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "object"
+          }
+        },
+        "required": ["type"],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "variations": {
+            "items": {
+              "properties": {
+                "value": {
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "not": {
+              "required": ["type"],
+              "properties": {
+                "type": true
+              }
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "boolean"
+              }
+            },
+            "required": ["type"]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "variations": {
+            "items": {
+              "properties": {
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "flagKey": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.:-]*$"
+    },
+    "percentage": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "boolean": {
+          "type": "boolean"
+        },
+        "actors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "percentageOfActors": {
+          "$ref": "#/$defs/percentage"
+        },
+        "percentageOfTime": {
+          "$ref": "#/$defs/percentage"
+        },
+        "expression": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/expression"
+            }
+          ]
+        }
+      }
+    },
+    "serve": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["variation"],
+          "additionalProperties": false,
+          "properties": {
+            "variation": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["rollout"],
+          "additionalProperties": false,
+          "properties": {
+            "rollout": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["variation", "weight"],
+                "additionalProperties": false,
+                "properties": {
+                  "variation": {
+                    "type": "string"
+                  },
+                  "weight": {
+                    "$ref": "#/$defs/percentage"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "args": {
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/expression"
+          }
+        },
+        {
+          "$ref": "#/$defs/expression"
+        }
+      ]
+    },
+    "expression": {
+      "oneOf": [
+        {
+          "type": ["string", "number", "boolean", "null"]
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "All",
+              "Any",
+              "Equal",
+              "NotEqual",
+              "GreaterThan",
+              "GreaterThanOrEqualTo",
+              "LessThan",
+              "LessThanOrEqualTo",
+              "Property",
+              "Boolean",
+              "Number",
+              "String",
+              "Now",
+              "Time",
+              "PercentageOfActors",
+              "Segment"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/args"
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": ["All"],
+                "properties": {
+                  "All": {
+                    "type": "array",
+                    "maxItems": 0
+                  }
+                }
+              },
+              {
+                "required": ["Any"],
+                "properties": {
+                  "Any": {
+                    "type": "array",
+                    "maxItems": 0
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
