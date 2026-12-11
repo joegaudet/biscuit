@@ -1,7 +1,7 @@
 // The Millwork codecs of the shared types.
 import { isString } from '@sindresorhus/is'
 import { defineCodec, parseRfc3339, type Codec } from '@millwork-ts/core'
-import type { WorkItem } from '@biscuit-ts/core'
+import type { EventStatus, EventTransparency, WorkItem } from '@biscuit-ts/core'
 
 /**
  * The `Date` that the `biscuit:datetime` codec gives. It is frozen, and each setter throws, so
@@ -57,4 +57,22 @@ export const WORK_ITEM_STATES = ['open', 'in-progress', 'done', 'cancelled'] as 
 export const workItemState: Codec<string, WorkItem['state']> = enumCodec(
   'biscuit:work-item-state',
   WORK_ITEM_STATES,
+)
+
+/** Each status of an event. */
+export const EVENT_STATUSES = ['confirmed', 'tentative', 'cancelled'] as const
+
+/** The codec of `status` of an event. */
+export const eventStatus: Codec<string, EventStatus> = enumCodec(
+  'biscuit:event-status',
+  EVENT_STATUSES,
+)
+
+/** `busy`: the event takes the time of its calendar. `free`: it does not. */
+export const EVENT_TRANSPARENCIES = ['busy', 'free'] as const
+
+/** The codec of `transparency` of an event. */
+export const eventTransparency: Codec<string, EventTransparency> = enumCodec(
+  'biscuit:event-transparency',
+  EVENT_TRANSPARENCIES,
 )

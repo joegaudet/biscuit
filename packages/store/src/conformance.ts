@@ -461,6 +461,62 @@ export function storeConformance(
         ).toEqual(['3'])
       })
 
+      it('keeps an event in the shared projection, and filters on its fields', async () => {
+        const cal = await connect(A, { connector: 'cal', account: 'ada' })
+        const event = (id: string, minute: number, more: object = {}): Change =>
+          upsert({
+            connector: 'cal',
+            type: 'event',
+            id,
+            data: { etag: id },
+            title: 'Salary review',
+            updatedAt: at(minute),
+            scope: 'work',
+            shared: {
+              type: 'event',
+              title: 'Salary review',
+              start: '2026-03-09T16:00:00Z',
+              end: '2026-03-09T17:00:00Z',
+              timeZone: 'America/Vancouver',
+              status: 'confirmed',
+              transparency: 'busy',
+              attendees: [{ email: 'grace@example.test', response: 'accepted' }],
+              calendar: ref('cal', 'calendar', 'work'),
+              recurrence: { rule: 'FREQ=WEEKLY;BYDAY=MO', exceptions: ['2026-03-16T16:00:00Z'] },
+              ...more,
+            },
+          })
+        await store.applyChanges(cal, [
+          event('e1', 6),
+          event('e2', 7, { transparency: 'free' }),
+          event('e3', 8, { status: 'cancelled', calendar: ref('cal', 'calendar', 'home') }),
+        ])
+
+        expect(await ids({ type: 'event', shared: true })).toEqual(['e3', 'e2', 'e1'])
+        // What a free and busy query reads: the events that take time.
+        expect(
+          await ids({
+            type: 'event',
+            shared: true,
+            where: { transparency: 'busy', status: 'confirmed' },
+          }),
+        ).toEqual(['e1'])
+        expect(await ids({ shared: true, where: { 'calendar.id': 'home' } })).toEqual(['e3'])
+        const [found] = await all(store, A, { ids: ['e1'] }, SEE_ALL)
+        expect(found?.shared).toEqual({
+          type: 'event',
+          title: 'Salary review',
+          start: '2026-03-09T16:00:00Z',
+          end: '2026-03-09T17:00:00Z',
+          timeZone: 'America/Vancouver',
+          status: 'confirmed',
+          transparency: 'busy',
+          attendees: [{ email: 'grace@example.test', response: 'accepted' }],
+          calendar: { connector: 'cal', type: 'calendar', id: 'work' },
+          recurrence: { rule: 'FREQ=WEEKLY;BYDAY=MO', exceptions: ['2026-03-16T16:00:00Z'] },
+        })
+      })
+
       it('filters by ids', async () => {
         expect(await ids({ ids: ['1', 'm1', 'none'] })).toEqual(['m1', '1'])
         expect(await ids({ ids: ['1'], type: 'pull_request' })).toEqual([])

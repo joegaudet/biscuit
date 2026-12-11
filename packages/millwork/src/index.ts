@@ -42,13 +42,24 @@ export {
   type TypeIndex,
   type TypeSource,
 } from './resource.js'
-export { BiscuitDate, WORK_ITEM_STATES, datetime, enumCodec, workItemState } from './codecs.js'
+export {
+  BiscuitDate,
+  EVENT_STATUSES,
+  EVENT_TRANSPARENCIES,
+  WORK_ITEM_STATES,
+  datetime,
+  enumCodec,
+  eventStatus,
+  eventTransparency,
+  workItemState,
+} from './codecs.js'
 export {
   completeResource,
   linkSchema,
   registerBiscuitSchemas,
   sharedSchema,
   sharedSchemas,
+  type BiscuitEvent,
   type BiscuitLink,
   type BiscuitMessage,
   type BiscuitPerson,

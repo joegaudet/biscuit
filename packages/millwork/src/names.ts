@@ -20,6 +20,7 @@ export const SHARED_TYPES: readonly SharedType[] = [
   'thread',
   'work-item',
   'repo',
+  'event',
 ]
 
 /** The resource type of a `Link`. */

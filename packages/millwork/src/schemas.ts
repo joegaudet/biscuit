@@ -1,11 +1,21 @@
 // The WarpDrive schemas of the shared types, in the JSON form of Millwork.
 import { isFunction } from '@sindresorhus/is'
-import type { Json, RecordRef, SharedType, WorkItem } from '@biscuit-ts/core'
+import type {
+  EventAttendee,
+  EventParty,
+  EventRecurrence,
+  EventStatus,
+  EventTransparency,
+  Json,
+  RecordRef,
+  SharedType,
+  WorkItem,
+} from '@biscuit-ts/core'
 import { transformations, valueField, type ValueRef } from '@millwork-ts/warp-drive'
 import type { Store } from '@warp-drive/core'
 import { withDefaults, type Transformation } from '@warp-drive/core/reactive'
 import { Type } from '@warp-drive/core/types/symbols'
-import { datetime, workItemState } from './codecs.js'
+import { datetime, eventStatus, eventTransparency, workItemState } from './codecs.js'
 import { LINK_TYPE, sharedType } from './names.js'
 import { REF_FIELDS, SHARED_REF_FIELDS, type JsonApiResource } from './resource.js'
 
@@ -59,6 +69,13 @@ export function sharedSchema(shared: SharedType, options: SchemaOptions = {}): R
       time('closedAt'),
     ],
     repo: [...plain('name', 'fullName', 'description', 'private', 'defaultBranch')],
+    event: [
+      // `start`, `end` and `occurrenceId` are a time, a date or a floating time. They stay text.
+      ...plain('description', 'start', 'end', 'allDay', 'timeZone', 'location', 'meetingUrl'),
+      ...plain('organizer', 'attendees', 'calendar', 'uid', 'recurrence', 'series', 'occurrenceId'),
+      valueField('status', eventStatus),
+      valueField('transparency', eventTransparency),
+    ],
   }
   return withDefaults({
     type: sharedType(shared),
@@ -79,10 +96,10 @@ export function linkSchema(): ResourceSchema {
   })
 }
 
-/** The schemas of the five shared types and of a link, for the `schemas` of a store. */
+/** The schemas of the six shared types and of a link, for the `schemas` of a store. */
 export function sharedSchemas(options: SchemaOptions = {}): ResourceSchema[] {
   return [
-    ...(['person', 'message', 'thread', 'work-item', 'repo'] as const).map(shared =>
+    ...(['person', 'message', 'thread', 'work-item', 'repo', 'event'] as const).map(shared =>
       sharedSchema(shared, options),
     ),
     linkSchema(),
@@ -229,6 +246,30 @@ export interface BiscuitRepo<D = Date> extends SharedFields<D> {
   readonly defaultBranch?: string
 }
 
+/** A `biscuit-event` record. `start`, `end` and `occurrenceId` are text: see `CalendarEvent`. */
+export interface BiscuitEvent<D = Date> extends SharedFields<D> {
+  readonly [Type]: 'biscuit-event'
+  readonly description?: string
+  readonly start: string
+  readonly end: string
+  readonly allDay?: boolean
+  readonly timeZone?: string
+  /** `undefined` for a status that this version does not know. */
+  readonly status: EventStatus | undefined
+  readonly transparency: EventTransparency | undefined
+  readonly location?: string
+  readonly meetingUrl?: string
+  readonly organizer?: EventParty
+  readonly attendees?: readonly EventAttendee[]
+  readonly calendar?: RecordRef
+  readonly uid?: string
+  readonly recurrence?: EventRecurrence
+  readonly series?: RecordRef
+  readonly occurrenceId?: string
+  /** The main event of the series, for one changed instance. */
+  readonly seriesRecord: BiscuitEvent<D> | null
+}
+
 /** A `biscuit-link` record. */
 export interface BiscuitLink {
   readonly [Type]: 'biscuit-link'
@@ -249,4 +290,5 @@ export interface BiscuitRecords<D = Date> {
   thread: BiscuitThread<D>
   'work-item': BiscuitWorkItem<D>
   repo: BiscuitRepo<D>
+  event: BiscuitEvent<D>
 }

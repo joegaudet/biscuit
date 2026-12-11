@@ -18,7 +18,7 @@ import names from '../../samples/live/names.ts?raw'
   <h2>WarpDrive: <code>@biscuit-ts/millwork</code></h2>
   <p>
     Use it when your Ember app keeps mirrored data in its WarpDrive store. It has schemas for the
-    five shared types, request builders and a request handler. It uses
+    six shared types, request builders and a request handler. It uses
     <a href="https://ember-workbench.dev/millwork/">Millwork</a>
     codecs for dates and enums.
   </p>

@@ -5,7 +5,7 @@ Biscuit records as typed [WarpDrive](https://warp-drive.io) records, with
 an Ember app keeps mirrored data in its WarpDrive store.
 
 - A JSON:API mapping of a `StoredRecord`.
-- WarpDrive schemas for the five shared types: person, message, thread, work item and repo.
+- WarpDrive schemas for the six shared types: person, message, thread, work item, repo and event.
 - Request builders and a request handler that call the Biscuit client.
 - A sink that puts live updates in the cache.
 - A best-effort schema for the native type of a connector.

@@ -175,6 +175,7 @@
 .biscuit-connect__connectors,
 .biscuit-connect__connections,
 .biscuit-approvals__list,
+.biscuit-event__attendees,
 .biscuit-work-item__labels {
   list-style: none;
   margin: 0;
@@ -356,11 +357,13 @@
 .biscuit-person__avatar {
   border-radius: 50%;
 }
+.biscuit-event__attendees,
 .biscuit-work-item__labels {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
 }
+.biscuit-event__body,
 .biscuit-message__body,
 .biscuit-work-item__body {
   flex-basis: 100%;

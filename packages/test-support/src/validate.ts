@@ -3,13 +3,26 @@ import { isArray, isBoolean, isPlainObject, isString } from '@sindresorhus/is'
 import type { Connector, SharedType } from '@biscuit-ts/core'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/
-const SHARED_TYPES = new Set<string>(['person', 'message', 'thread', 'work-item', 'repo'])
+const SHARED_TYPES = new Set<string>(['person', 'message', 'thread', 'work-item', 'repo', 'event'])
 const WORK_STATES = new Set(['open', 'in-progress', 'done', 'cancelled'])
+const EVENT_STATUSES = new Set(['confirmed', 'tentative', 'cancelled'])
+const ATTENDEE_RESPONSES = new Set(['needs-action', 'accepted', 'declined', 'tentative'])
+const ATTENDEE_ROLES = new Set(['required', 'optional', 'resource'])
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const FLOATING = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/
 /** The shared types whose records must have `text` by default. */
 export const SEARCHABLE_SHARED: readonly SharedType[] = ['message', 'work-item']
 
 export function isIsoDate(value: unknown): value is string {
   return isString(value) && ISO_DATE.test(value) && !Number.isNaN(Date.parse(value))
+}
+
+/** The form of a time of an event: a time with a zone, a date, or a floating time. */
+function eventTimeForm(value: unknown): 'time' | 'date' | 'floating' | undefined {
+  if (!isString(value)) return undefined
+  if (isIsoDate(value)) return 'time'
+  if (DATE.test(value)) return Number.isNaN(Date.parse(value)) ? undefined : 'date'
+  return FLOATING.test(value) && !Number.isNaN(Date.parse(`${value}Z`)) ? 'floating' : undefined
 }
 
 function isRef(value: unknown): boolean {
@@ -43,7 +56,7 @@ function hasUndefined(value: unknown): boolean {
 
 function sharedProblems(shared: unknown): string[] {
   if (!isPlainObject(shared) || !isString(shared.type) || !SHARED_TYPES.has(shared.type)) {
-    return ['`shared.type` must be person, message, thread, work-item or repo']
+    return ['`shared.type` must be person, message, thread, work-item, repo or event']
   }
   const out: string[] = []
   const text = (key: string): void => {
@@ -90,6 +103,72 @@ function sharedProblems(shared: unknown): string[] {
     }
   }
   if (shared.type === 'repo') text('name')
+  if (shared.type === 'event') out.push(...eventProblems(shared))
+  return out
+}
+
+function eventProblems(shared: Record<string, unknown>): string[] {
+  const out: string[] = []
+  const form = (key: string): string | undefined => {
+    const found = eventTimeForm(shared[key])
+    if (!found) {
+      out.push(
+        `\`shared.${key}\` must be an ISO time, a date or a floating time, got ${JSON.stringify(shared[key])}`,
+      )
+    }
+    return found
+  }
+  const start = form('start')
+  const end = form('end')
+  if (start && end && start !== end)
+    out.push('`shared.start` and `shared.end` must have the same form')
+  if (start && end && (shared.allDay === true) !== (start === 'date' && end === 'date')) {
+    out.push('`shared.allDay` is true only when `shared.start` is a date')
+  }
+  if (shared.occurrenceId !== undefined) form('occurrenceId')
+  if (!isString(shared.status) || !EVENT_STATUSES.has(shared.status)) {
+    out.push('`shared.status` must be confirmed, tentative or cancelled')
+  }
+  if (shared.transparency !== 'busy' && shared.transparency !== 'free') {
+    out.push('`shared.transparency` must be busy or free')
+  }
+  for (const key of ['calendar', 'series']) {
+    if (shared[key] !== undefined && !isRef(shared[key])) {
+      out.push(`\`shared.${key}\` must be a record ref`)
+    }
+  }
+  const isParty = (value: unknown): value is Record<string, unknown> =>
+    isPlainObject(value) && (value.person === undefined || isRef(value.person))
+  if (shared.organizer !== undefined && !isParty(shared.organizer)) {
+    out.push('`shared.organizer.person` must be a record ref')
+  }
+  const isAttendee = (value: unknown): boolean =>
+    isParty(value) &&
+    isString(value.response) &&
+    ATTENDEE_RESPONSES.has(value.response) &&
+    (value.role === undefined || (isString(value.role) && ATTENDEE_ROLES.has(value.role)))
+  if (
+    shared.attendees !== undefined &&
+    !(isArray(shared.attendees) && shared.attendees.every(isAttendee))
+  ) {
+    out.push('`shared.attendees` must be a list of attendees, each with a `response`')
+  }
+  const { recurrence } = shared
+  if (recurrence !== undefined) {
+    if (!isPlainObject(recurrence)) return [...out, '`shared.recurrence` must be an object']
+    if (
+      recurrence.rule !== undefined &&
+      !(isString(recurrence.rule) && recurrence.rule.startsWith('FREQ='))
+    ) {
+      out.push('`shared.recurrence.rule` must be an RFC 5545 rule that starts with `FREQ=`')
+    }
+    for (const key of ['dates', 'exceptions']) {
+      const list = recurrence[key]
+      if (list !== undefined && !(isArray(list) && list.every(eventTimeForm))) {
+        out.push(`\`shared.recurrence.${key}\` must be a list of times in the form of \`start\``)
+      }
+    }
+  }
   return out
 }
 

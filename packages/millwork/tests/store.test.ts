@@ -52,7 +52,7 @@ describe('schemas', () => {
       transformations: transformations(),
     })
     const store = new AppStore()
-    for (const type of ['person', 'message', 'thread', 'work-item', 'repo', 'link']) {
+    for (const type of ['person', 'message', 'thread', 'work-item', 'repo', 'event', 'link']) {
       expect(store.schema.hasResource({ type: `biscuit-${type}` })).toBe(true)
     }
     const fields = store.schema.fields({ type: 'biscuit-work-item' })
@@ -63,6 +63,16 @@ describe('schemas', () => {
       type: 'biscuit-person',
       options: { async: false, inverse: null, linksMode: true },
     })
+    const event = store.schema.fields({ type: 'biscuit-event' })
+    expect(event.get('status')).toMatchObject({ kind: 'field', type: 'biscuit:event-status' })
+    expect(event.get('transparency')).toMatchObject({
+      kind: 'field',
+      type: 'biscuit:event-transparency',
+    })
+    // A start is a time, a date or a floating time, so it stays text.
+    expect(event.get('start')).toMatchObject({ kind: 'field' })
+    expect(event.get('start')?.type).toBeUndefined()
+    expect(event.get('seriesRecord')).toMatchObject({ kind: 'belongsTo', type: 'biscuit-event' })
     expect(store.schema.fields({ type: 'biscuit-message' }).get('threadRecord')).toMatchObject({
       kind: 'belongsTo',
       options: { polymorphic: true },

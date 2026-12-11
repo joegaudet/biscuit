@@ -83,6 +83,7 @@ describe('resource types', () => {
       'biscuit-thread',
       'biscuit-work-item',
       'biscuit-repo',
+      'biscuit-event',
     ])
     const ref = { connector: 'github', type: 'pull_request', id: 'a:b:c' }
     expect(sharedResourceId(ref)).toBe('github:pull_request:a:b:c')
@@ -223,7 +224,7 @@ describe('authorizeRoom', () => {
 
 describe('the shared resource and absent fields', () => {
   it('lists each field of each shared type one time', () => {
-    for (const type of ['person', 'message', 'thread', 'work-item', 'repo'] as const) {
+    for (const type of ['person', 'message', 'thread', 'work-item', 'repo', 'event'] as const) {
       const all = [...SHARED_REQUIRED_FIELDS[type], ...SHARED_OPTIONAL_FIELDS[type]]
       expect(new Set(all).size, type).toBe(all.length)
       expect(SHARED_RESOURCE_TYPES).toContain(sharedResourceType(type))
@@ -249,6 +250,25 @@ describe('the shared resource and absent fields', () => {
         closedAt: true,
       },
       repo: { name: true, fullName: true, description: true, private: true, defaultBranch: true },
+      event: {
+        title: true,
+        description: true,
+        start: true,
+        end: true,
+        allDay: true,
+        timeZone: true,
+        status: true,
+        transparency: true,
+        location: true,
+        meetingUrl: true,
+        organizer: true,
+        attendees: true,
+        calendar: true,
+        uid: true,
+        recurrence: true,
+        series: true,
+        occurrenceId: true,
+      },
     }
     for (const [type, names] of Object.entries(fields)) {
       const listed = [

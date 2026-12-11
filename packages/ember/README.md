@@ -247,7 +247,7 @@ Plain views of the shared types, for an app that does not use Marquetry.
 ```
 
 `<BiscuitRecord>` picks `<BiscuitPerson>`, `<BiscuitMessage>`, `<BiscuitThread>`,
-`<BiscuitWorkItem>` or `<BiscuitRepo>` from `record.shared.type`. A record with no shared type
+`<BiscuitWorkItem>`, `<BiscuitRepo>` or `<BiscuitEvent>` from `record.shared.type`. A record with no shared type
 gets a plain view, or your `<:other as |record|>` block.
 
 `<BiscuitExternalLink @url>` makes a link with `target="_blank"` and

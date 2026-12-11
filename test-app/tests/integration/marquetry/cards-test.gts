@@ -174,11 +174,48 @@ module('marquetry | cards of the shared types', function (hooks) {
     assert.deepEqual(await axeViolations(), [])
   })
 
+  test('BiscuitEventCard shows the time, the status and the people', async function (assert) {
+    const { card } = await show(
+      specOf('BiscuitEventCard', {
+        type: 'event',
+        title: 'Planning',
+        start: '2026-03-09T16:00:00Z',
+        end: '2026-03-09T17:00:00Z',
+        timeZone: 'America/Vancouver',
+        status: 'confirmed',
+        transparency: 'busy',
+        location: 'Room 4',
+        meetingUrl: 'https://meet.example.test/abc',
+        organizer: { name: 'Ada' },
+        attendees: [{ name: 'Grace', response: 'tentative' }],
+        recurrence: { rule: 'FREQ=WEEKLY;BYDAY=MO', exceptions: ['2026-03-16T16:00:00Z'] },
+        connector: 'cal',
+        url: 'https://cal.example.test/e/1',
+      }),
+    )
+
+    await card.name.should.equal('BiscuitEventCard')
+    const event = card.record()
+    await event.kind.should.equal('event')
+    await event.title.should.equal('Planning')
+    await event.start.should.equal('2026-03-09T16:00:00Z')
+    await event.eventStatus.should.equal('Confirmed')
+    await event.transparency.should.equal('Busy')
+    await event.repeats.should.be.true()
+    await event.location.should.equal('Room 4')
+    await event.meetingHref.should.equal('https://meet.example.test/abc')
+    await event.organizer.should.equal('Organizer: Ada')
+    await event.attendees.should.eql(['Grace (Maybe)'])
+    await card.source.should.equal('From cal')
+    assert.deepEqual(errors, [])
+    assert.deepEqual(await axeViolations(), [])
+  })
+
   test('markup in a prop of the model shows as text, in each card', async function (assert) {
     const spec: Spec = {
       root: 'list',
       elements: {
-        // The list holds the five shared types as inline records.
+        // The list holds the six shared types as inline records.
         list: {
           type: 'BiscuitRecordList',
           props: {
@@ -191,6 +228,9 @@ module('marquetry | cards of the shared types', function (hooks) {
                 shared: { type: 'work-item', title: XSS, body: XSS, key: XSS, state: 'open', stateLabel: XSS, kind: XSS, labels: [XSS] },
               },
               { shared: { type: 'repo', name: XSS, fullName: XSS, description: XSS, defaultBranch: XSS } },
+              {
+                shared: { type: 'event', title: XSS, description: XSS, start: XSS, end: XSS, timeZone: XSS, status: 'confirmed', transparency: 'busy', location: XSS, meetingUrl: XSS, organizer: { name: XSS }, attendees: [{ name: XSS, response: 'accepted' }] },
+              },
             ],
           },
         },
@@ -200,7 +240,7 @@ module('marquetry | cards of the shared types', function (hooks) {
     const { card } = await show(spec)
 
     await card.listTitle.should.equal(XSS)
-    await card.recordKinds.should.eql(['person', 'message', 'thread', 'work-item', 'repo'])
+    await card.recordKinds.should.eql(['person', 'message', 'thread', 'work-item', 'repo', 'event'])
     await card.record(0).title.should.equal(XSS)
     await card.record(0).handle.should.equal(XSS)
     await card.record(1).body.should.equal(XSS)
@@ -208,6 +248,9 @@ module('marquetry | cards of the shared types', function (hooks) {
     await card.record(3).body.should.equal(XSS)
     await card.record(3).labels.should.eql([XSS])
     await card.record(4).description.should.equal(XSS)
+    await card.record(5).title.should.equal(XSS)
+    await card.record(5).location.should.equal(XSS)
+    await card.record(5).attendees.should.eql([`${XSS} (Accepted)`])
     await card.source.should.equal(`From ${XSS}`)
     await card.markupCount.should.equal(0)
     assert.strictEqual(document.querySelectorAll('#ember-testing :is(img, script, a)').length, 0)

@@ -280,7 +280,7 @@ export class ApprovalsHarness extends ComponentHarness {
 export class RecordHarness extends ComponentHarness {
   private part = (id: string) => textOrNull(this.elementBy(testId(id)))
 
-  /** `person`, `message`, `thread`, `work-item`, `repo` or `other`. */
+  /** `person`, `message`, `thread`, `work-item`, `repo`, `event` or `other`. */
   kind = () => this.self.attribute('data-biscuit-record')
   title = async () =>
     ((await this.part('biscuit-title')) ?? '')
@@ -310,6 +310,20 @@ export class RecordHarness extends ComponentHarness {
   branch = () => this.part('biscuit-branch')
   description = () => this.part('biscuit-description')
   type = () => this.part('biscuit-type')
+  /** The `datetime` of the start of an event: a time, a date or a floating time. */
+  start = () => this.elementBy(testId('biscuit-start')).attribute('datetime')
+  end = () => this.elementBy(testId('biscuit-end')).attribute('datetime')
+  isAllDay = () => present(this.elementBy(testId('biscuit-all-day')))
+  eventStatus = () => this.part('biscuit-event-status')
+  transparency = () => this.part('biscuit-transparency')
+  repeats = () => present(this.elementBy(testId('biscuit-repeats')))
+  location = () => this.part('biscuit-location')
+  meetingHref = () => this.elementBy(testId('biscuit-meeting')).attribute('href')
+  organizer = () => this.part('biscuit-organizer')
+  attendees = async () =>
+    (await this.elementBy(testId('biscuit-attendee')).texts()).map(text =>
+      text.replace(/\s+/g, ' ').trim(),
+    )
   /** The count of images and scripts inside. Service text must never make one. */
   imageCount = () => this.elementBy(role('img')).count()
 }

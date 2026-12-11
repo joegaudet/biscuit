@@ -25,5 +25,7 @@ export { emailRule, findMentions, linkRecords, personKeyRef, PERSON_KEY_RELATION
 export type { LinkPassOptions } from './links.js'
 export { DEFAULT_QUERY_LIMIT, MAX_QUERY_LIMIT, memoryStore } from './memory-store.js'
 export type { MemoryStoreOptions } from './memory-store.js'
+export { busyBlock } from './events.js'
+export type { BusyBlock } from './events.js'
 export { untrusted, UNTRUSTED_NOTICE } from './untrusted.js'
 export type { Untrusted } from './untrusted.js'

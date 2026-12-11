@@ -3,6 +3,7 @@ import { biscuitCatalog } from './catalog.ts'
 import {
   BiscuitApproval,
   BiscuitConnectionStatus,
+  BiscuitEventCard,
   BiscuitLinkedRecords,
   BiscuitMessageCard,
   BiscuitPersonCard,
@@ -21,6 +22,7 @@ export const biscuitComponents = {
   BiscuitThreadCard,
   BiscuitWorkItemCard,
   BiscuitRepoCard,
+  BiscuitEventCard,
   BiscuitRecordList,
   BiscuitLinkedRecords,
   BiscuitConnectionStatus,

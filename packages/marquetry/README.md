@@ -58,18 +58,19 @@ to pick entries for a catalog of your own.
 Each entry has a description for the model. Each props schema is a `z.strictObject`: a prop
 that is not listed is refused. Each prop has a `.describe()` text.
 
-| Entry                     | Props                                        | Data comes from |
-| ------------------------- | -------------------------------------------- | --------------- |
-| `BiscuitRecordCard`       | `connector`, `type`, `id`                    | The mirror      |
-| `BiscuitPersonCard`       | The fields of `Person`, `connector`, `url`   | The props       |
-| `BiscuitMessageCard`      | The fields of `Message`, `connector`, `url`  | The props       |
-| `BiscuitThreadCard`       | The fields of `Thread`, `connector`, `url`   | The props       |
-| `BiscuitWorkItemCard`     | The fields of `WorkItem`, `connector`, `url` | The props       |
-| `BiscuitRepoCard`         | The fields of `Repo`, `connector`, `url`     | The props       |
-| `BiscuitRecordList`       | `title?`, `records` (at most 50)             | Both, see below |
-| `BiscuitLinkedRecords`    | `connector`, `type`, `id`, `title?`          | The mirror      |
-| `BiscuitConnectionStatus` | `connectionId`                               | The API         |
-| `BiscuitApproval`         | `approvalId`                                 | The API         |
+| Entry                     | Props                                             | Data comes from |
+| ------------------------- | ------------------------------------------------- | --------------- |
+| `BiscuitRecordCard`       | `connector`, `type`, `id`                         | The mirror      |
+| `BiscuitPersonCard`       | The fields of `Person`, `connector`, `url`        | The props       |
+| `BiscuitMessageCard`      | The fields of `Message`, `connector`, `url`       | The props       |
+| `BiscuitThreadCard`       | The fields of `Thread`, `connector`, `url`        | The props       |
+| `BiscuitWorkItemCard`     | The fields of `WorkItem`, `connector`, `url`      | The props       |
+| `BiscuitRepoCard`         | The fields of `Repo`, `connector`, `url`          | The props       |
+| `BiscuitEventCard`        | The fields of `CalendarEvent`, `connector`, `url` | The props       |
+| `BiscuitRecordList`       | `title?`, `records` (at most 50)                  | Both, see below |
+| `BiscuitLinkedRecords`    | `connector`, `type`, `id`, `title?`               | The mirror      |
+| `BiscuitConnectionStatus` | `connectionId`                                    | The API         |
+| `BiscuitApproval`         | `approvalId`                                      | The API         |
 
 - **The cards of a shared type** take the `shared` object of a `biscuit_query` record as it
   is. The `type` key is optional. `connector` and `url` are the keys of the record.
