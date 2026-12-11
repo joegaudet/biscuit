@@ -127,6 +127,10 @@ describe('connectors and actions', () => {
       name: 'Acme',
       actions: 11,
       types: 2,
+      nativeTypes: [
+        { name: 'issue', title: 'Issue', shared: 'work-item' },
+        { name: 'user', title: 'User', shared: 'person' },
+      ],
       connections: 1,
       webhooks: true,
       webhookUrl: 'http://app.test/biscuit/webhooks/acme',
@@ -571,6 +575,30 @@ describe('connections', () => {
     })
     const stored = await biscuit.connections.credentials(out.body.connection)
     expect(stored).toMatchObject({ accessToken: PASTED_TOKEN, extra: { signingKey: EXTRA_SECRET } })
+  })
+
+  it('passes the settings of one connection to the connector', async () => {
+    const { handlerWith } = rig()
+    const handler = handlerWith({ canManageConnections: isAdmin })
+    const out = await call(handler, 'POST', '/connections/acme/token', {
+      as: adminA,
+      body: { token: PASTED_TOKEN, settings: { baseUrl: 'https://eu.acme.test' } },
+    })
+    expect(out.status).toBe(201)
+    expect(out.body.connection.meta).toMatchObject({ baseUrl: 'https://eu.acme.test' })
+    for (const settings of ['text', ['a'], 7]) {
+      const bad = await call(handler, 'POST', '/connections/acme/token', {
+        as: adminA,
+        body: { token: PASTED_TOKEN, settings },
+      })
+      expect(bad.status).toBe(400)
+      expect(bad.body.code).toBe('INVALID_INPUT')
+    }
+    const long = await call(handler, 'POST', '/connections/acme/token', {
+      as: adminA,
+      body: { token: PASTED_TOKEN, settings: { big: 'x'.repeat(2100) } },
+    })
+    expect(long.status).toBe(400)
   })
 
   it('refuses a token that the service does not accept, with no echo', async () => {

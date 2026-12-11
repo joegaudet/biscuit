@@ -97,6 +97,23 @@ describe('the OAuth flow', () => {
     expect(listed.body.connection.status).toBe('backfill')
   })
 
+  it('carries the settings of one connection through the round trip', async () => {
+    const { handler, biscuit } = rig({ afterConnect: AFTER })
+    const started = await start(handler, alice, { settings: { baseUrl: 'https://eu.acme.test' } })
+    expect(started.status).toBe(200)
+    const done = await callback(
+      handler,
+      { code: 'code-1', state: stateOf(started) },
+      cookieOf(started.headers),
+    )
+    const id = new URL(done.headers.get('location') as string).searchParams.get('connection')
+    const connection = await biscuit.connections.get(alice, id as string)
+    expect(connection.meta).toMatchObject({ baseUrl: 'https://eu.acme.test' })
+    const bad = await start(handler, alice, { settings: 'https://eu.acme.test' })
+    expect(bad.status).toBe(400)
+    expect(bad.body.code).toBe('INVALID_INPUT')
+  })
+
   it('works across two handler instances: no state in the process (NFR-5)', async () => {
     const { handlerWith } = rig({ afterConnect: AFTER })
     const started = await start(handlerWith({}))

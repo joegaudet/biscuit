@@ -750,7 +750,15 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "properties": { "kind": { "enum": ["user", "install"] } }
+                "properties": {
+                  "kind": { "enum": ["user", "install"] },
+                  "settings": {
+                    "type": "object",
+                    "description": "Non-secret settings of this one connection, for example a base URL. They are merged over the settings of the connector for the auth of this connection. Never a secret: for OAuth they travel in the signed state.",
+                    "additionalProperties": true,
+                    "maxProperties": 50
+                  }
+                }
               }
             }
           }
@@ -874,6 +882,12 @@
                     "type": "object",
                     "description": "Other secret values of the connection. Write only.",
                     "additionalProperties": { "type": "string" }
+                  },
+                  "settings": {
+                    "type": "object",
+                    "description": "Non-secret settings of this one connection, for example a base URL. They are merged over the settings of the connector for the auth of this connection. Never a secret: for OAuth they travel in the signed state.",
+                    "additionalProperties": true,
+                    "maxProperties": 50
                   }
                 }
               }
@@ -1038,7 +1052,17 @@
       },
       "ConnectorSummary": {
         "type": "object",
-        "required": ["id", "name", "auth", "actions", "risks", "types", "connections", "webhooks"],
+        "required": [
+          "id",
+          "name",
+          "auth",
+          "actions",
+          "risks",
+          "types",
+          "nativeTypes",
+          "connections",
+          "webhooks"
+        ],
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
@@ -1073,6 +1097,19 @@
             }
           },
           "types": { "type": "integer", "description": "The number of native types." },
+          "nativeTypes": {
+            "type": "array",
+            "description": "The native types of the connector. `shared` is the shared type that a native type maps onto.",
+            "items": {
+              "type": "object",
+              "required": ["name", "title"],
+              "properties": {
+                "name": { "type": "string", "description": "For example `pull_request`." },
+                "title": { "type": "string" },
+                "shared": { "enum": ["person", "message", "thread", "work-item", "repo"] }
+              }
+            }
+          },
           "connections": {
             "type": "integer",
             "description": "The connections of the tenant of the caller."

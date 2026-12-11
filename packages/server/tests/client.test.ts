@@ -85,8 +85,19 @@ describe('createClient', () => {
     const started = await client.connections.start('acme', { kind: 'user' })
     expect(started.url).toContain('https://acme.test/oauth/authorize')
     expect(client.connections.callbackUrl('acme')).toBe(`${API}/connections/acme/callback`)
-    const install = await admin.connections.createWithToken('acme', { token: PASTED_TOKEN })
+    const install = await admin.connections.createWithToken('acme', {
+      token: PASTED_TOKEN,
+      settings: { baseUrl: 'https://eu.acme.test' },
+    })
     expect(install.kind).toBe('install')
+    expect(install.meta).toMatchObject({ baseUrl: 'https://eu.acme.test' })
+    const withSettings = await client.connections.start('acme', {
+      kind: 'user',
+      settings: { baseUrl: 'https://eu.acme.test' },
+    })
+    expect(withSettings.url).toContain('https://acme.test/oauth/authorize')
+    const [listed] = await client.connectors.list()
+    expect(listed?.nativeTypes[0]).toMatchObject({ name: expect.any(String) })
     expect(JSON.stringify(install)).not.toContain(PASTED_TOKEN)
     expect(await admin.connections.remove(install.id)).toBeUndefined()
 

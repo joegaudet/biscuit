@@ -13,6 +13,7 @@ export type {
   ConnectorAuthSummary,
   ConnectorSummary,
   LinksResponse,
+  NativeTypeSummary,
   Problem,
   RecordResponse,
   RunResponse,

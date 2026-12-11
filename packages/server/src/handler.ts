@@ -1,7 +1,7 @@
 // The Fetch handler. It keeps no state between requests, so it can run as a function (NFR-5).
 import {
   BiscuitError,
-  inputIssues,
+  schemaIssues,
   type ActionMeta,
   type Approval,
   type AuthSpec,
@@ -9,6 +9,7 @@ import {
   type Caller,
   type Connection,
   type ConnectionKind,
+  type Json,
   type Query,
   type Risk,
 } from '@biscuit-ts/core'
@@ -266,11 +267,7 @@ export function createHandler(biscuit: Biscuit, options: HandlerOptions): Biscui
       }
     }
     if (spec?.schema) {
-      // CONTRACT: core exports no plain schema check, so the body is checked as an action input.
-      const issues = inputIssues(
-        { name: context.route.id, input: spec.schema } as unknown as ActionMeta,
-        body,
-      )
+      const issues = schemaIssues(spec.schema, body)
       if (issues.length > 0) {
         throw new HttpError('INVALID_INPUT', 'The body does not match the schema.', {
           errors: issues.slice(0, 50),
@@ -456,6 +453,11 @@ export function createHandler(biscuit: Biscuit, options: HandlerOptions): Biscui
           actions: connector.actions.length,
           risks,
           types: connector.types.length,
+          nativeTypes: connector.types.map(type => ({
+            name: type.name,
+            title: type.title,
+            ...(type.shared === undefined ? {} : { shared: type.shared }),
+          })),
           connections: counts.get(connector.id) ?? 0,
           webhooks: connector.webhooks !== undefined,
           ...(connector.webhooks
@@ -575,7 +577,9 @@ export function createHandler(biscuit: Biscuit, options: HandlerOptions): Biscui
 
     async startConnection(context) {
       const connector = context.params.connector as string
-      const body = await readJson<{ kind?: ConnectionKind }>(context)
+      const body = await readJson<{ kind?: ConnectionKind; settings?: Record<string, Json> }>(
+        context,
+      )
       const { index, spec } = pickAuth(connector, 'redirect', body.kind)
       await mustManage(context.caller, connector, spec.kind, { operation: 'start' })
       if (!session) {
@@ -585,6 +589,7 @@ export function createHandler(biscuit: Biscuit, options: HandlerOptions): Biscui
         caller: context.caller,
         redirectUri: callbackUrl(connector),
         authIndex: index,
+        ...(body.settings ? { settings: body.settings } : {}),
       })
       const cookies = await session.save(context.request, {
         connector,
@@ -602,6 +607,7 @@ export function createHandler(biscuit: Biscuit, options: HandlerOptions): Biscui
         token: string
         kind?: ConnectionKind
         extra?: Record<string, string>
+        settings?: Record<string, Json>
       }>(context)
       context.redact.push(body.token, ...Object.values(body.extra ?? {}))
       const { spec } = pickAuth(connector, 'token', body.kind)
@@ -610,6 +616,7 @@ export function createHandler(biscuit: Biscuit, options: HandlerOptions): Biscui
         caller: context.caller,
         kind: spec.kind,
         credentials: { accessToken: body.token, ...(body.extra ? { extra: body.extra } : {}) },
+        ...(body.settings ? { settings: body.settings } : {}),
       })
       return json({ connection }, 201)
     },

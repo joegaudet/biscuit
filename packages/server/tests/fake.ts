@@ -291,8 +291,14 @@ export function acme(overrides: Partial<Connector> = {}): Connector {
         secrets: ['clientId', 'clientSecret'],
         pkce: true,
         extraAuthorizeParams: { prompt: 'consent' },
-        async identify(_context, token) {
-          return { account: String(token.account), accountLabel: 'Octo' }
+        async identify(context, token) {
+          const { baseUrl } = context.settings
+          return {
+            account: String(token.account),
+            accountLabel: 'Octo',
+            // A setting of this one connection, when the connect call gave one.
+            ...(baseUrl === undefined ? {} : { meta: { baseUrl } }),
+          }
         },
       },
       {
@@ -306,7 +312,11 @@ export function acme(overrides: Partial<Connector> = {}): Connector {
           })
           if (!response.ok) throw new BiscuitError('UPSTREAM', 'The token is not valid.')
           const body = (await response.json()) as { team: string }
-          return { account: body.team, meta: { teamId: body.team } }
+          const { baseUrl } = context.settings
+          return {
+            account: body.team,
+            meta: { teamId: body.team, ...(baseUrl === undefined ? {} : { baseUrl }) },
+          }
         },
       },
       {

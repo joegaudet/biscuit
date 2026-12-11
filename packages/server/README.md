@@ -130,13 +130,13 @@ Each path is relative to `basePath`. Bodies and answers are JSON, except the web
 
 Request bodies:
 
-| Route                        | Body                                               |
-| ---------------------------- | -------------------------------------------------- |
-| `POST /actions/:name/run`    | `{ input?, connectionId? }`                        |
-| `POST /query`                | A `Query` of core. An unknown key is a 400.        |
-| `POST /approvals/:id/reject` | `{ reason? }`                                      |
-| `POST /connections/:c/start` | `{ kind?: 'user' \| 'install' }`                   |
-| `POST /connections/:c/token` | `{ token, kind?, extra?: Record<string, string> }` |
+| Route                        | Body                                                          |
+| ---------------------------- | ------------------------------------------------------------- |
+| `POST /actions/:name/run`    | `{ input?, connectionId? }`                                   |
+| `POST /query`                | A `Query` of core. An unknown key is a 400.                   |
+| `POST /approvals/:id/reject` | `{ reason? }`                                                 |
+| `POST /connections/:c/start` | `{ kind?: 'user' \| 'install', settings? }`                   |
+| `POST /connections/:c/token` | `{ token, kind?, extra?: Record<string, string>, settings? }` |
 
 Notes:
 
@@ -144,6 +144,14 @@ Notes:
   page. A connector can have 1,300 actions.
 - `GET /connectors` gives the id, the name, the auth kinds and the counts. It also gives
   `webhookUrl` and `callbackUrl`: register these with the service.
+- `GET /connectors` also gives `nativeTypes: [{ name, title, shared? }]` for each connector.
+  `shared` is the shared type of a native type. A browser uses it to find the shared type of
+  a `RecordRef`, with no import of a connector package. `types` stays: it is the count.
+- `settings` in the two connect bodies is a JSON object of non-secret settings for that one
+  connection, for example `{ "baseUrl": "https://flags.eu.example.com" }`. The connector gets
+  them merged over its own settings when it checks the account. Another JSON type is a 400. So
+  is an object of more than 2000 characters. For OAuth the settings travel in the signed state,
+  which the browser can read: do not send a secret.
 - `GET /connections/:id` gives the `SyncState` rows of `biscuit.store.listSyncStates`. The
   `cursor` of a row is not in the answer.
 - A path part is URL-encoded: the record id `a/b` is `a%2Fb`.
@@ -208,7 +216,8 @@ createHandler(biscuit, {
 `session`, the two OAuth routes answer 500.
 
 **Pasted tokens.** `POST /connections/linear/token` with `{ token }` calls
-`biscuit.connections.createWithToken`. No answer repeats the token.
+`biscuit.connections.createWithToken`. No answer repeats the token. Add `settings` for a
+connector that serves more than one host.
 
 ## Origins: CSRF and CORS
 
@@ -492,28 +501,28 @@ try {
 }
 ```
 
-| Method                                              | Route                                     |
-| --------------------------------------------------- | ----------------------------------------- |
-| `health()`                                          | `GET /health`                             |
-| `openapi()`                                         | `GET /openapi.json`                       |
-| `connectors.list()`                                 | `GET /connectors`                         |
-| `actions.list(filter?)`, `actions.all(filter?)`     | `GET /actions`                            |
-| `actions.get(name)`                                 | `GET /actions/:name`                      |
-| `actions.run(name, input?, { connectionId? })`      | `POST /actions/:name/run`                 |
-| `query(query)`                                      | `POST /query`                             |
-| `records.get(ref)`                                  | `GET /records/:connector/:type/:id`       |
-| `records.links(ref)`                                | `GET /records/:connector/:type/:id/links` |
-| `approvals.list({ state? })`                        | `GET /approvals`                          |
-| `approvals.get(id)`                                 | `GET /approvals/:id`                      |
-| `approvals.approve(id)`                             | `POST /approvals/:id/approve`             |
-| `approvals.reject(id, reason?)`                     | `POST /approvals/:id/reject`              |
-| `connections.list({ connector? })`                  | `GET /connections`                        |
-| `connections.get(id)`                               | `GET /connections/:id`                    |
-| `connections.start(connector, { kind? })`           | `POST /connections/:connector/start`      |
-| `connections.callbackUrl(connector)`                | The URL of the callback. Do not fetch it. |
-| `connections.createWithToken(connector, { token })` | `POST /connections/:connector/token`      |
-| `connections.remove(id)`                            | `DELETE /connections/:id`                 |
-| `webhooks.deliver(connector, { body, headers })`    | `POST /webhooks/:connector`               |
+| Method                                                         | Route                                     |
+| -------------------------------------------------------------- | ----------------------------------------- |
+| `health()`                                                     | `GET /health`                             |
+| `openapi()`                                                    | `GET /openapi.json`                       |
+| `connectors.list()`                                            | `GET /connectors`                         |
+| `actions.list(filter?)`, `actions.all(filter?)`                | `GET /actions`                            |
+| `actions.get(name)`                                            | `GET /actions/:name`                      |
+| `actions.run(name, input?, { connectionId? })`                 | `POST /actions/:name/run`                 |
+| `query(query)`                                                 | `POST /query`                             |
+| `records.get(ref)`                                             | `GET /records/:connector/:type/:id`       |
+| `records.links(ref)`                                           | `GET /records/:connector/:type/:id/links` |
+| `approvals.list({ state? })`                                   | `GET /approvals`                          |
+| `approvals.get(id)`                                            | `GET /approvals/:id`                      |
+| `approvals.approve(id)`                                        | `POST /approvals/:id/approve`             |
+| `approvals.reject(id, reason?)`                                | `POST /approvals/:id/reject`              |
+| `connections.list({ connector? })`                             | `GET /connections`                        |
+| `connections.get(id)`                                          | `GET /connections/:id`                    |
+| `connections.start(connector, { kind?, settings? })`           | `POST /connections/:connector/start`      |
+| `connections.callbackUrl(connector)`                           | The URL of the callback. Do not fetch it. |
+| `connections.createWithToken(connector, { token, settings? })` | `POST /connections/:connector/token`      |
+| `connections.remove(id)`                                       | `DELETE /connections/:id`                 |
+| `webhooks.deliver(connector, { body, headers })`               | `POST /webhooks/:connector`               |
 
 `actions.all` is an async iterator over each page. `records.get` returns `undefined` for a 404.
 Each other answer that is not 2xx throws `BiscuitApiError` with `status`, `code` and `problem`.

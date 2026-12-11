@@ -56,10 +56,19 @@ export const rejectBodySchema: JsonSchema = {
   properties: { reason: { type: 'string', maxLength: 2000 } },
 }
 
+/** Non-secret settings of one connection. Core also limits the size (2000 characters of JSON). */
+const connectionSettings: JsonSchema = {
+  type: 'object',
+  description:
+    'Non-secret settings of this one connection, for example a base URL. They are merged over the settings of the connector for the auth of this connection. Never a secret: for OAuth they travel in the signed state.',
+  additionalProperties: true,
+  maxProperties: 50,
+}
+
 export const startBodySchema: JsonSchema = {
   type: 'object',
   additionalProperties: false,
-  properties: { kind: { enum: [...KINDS] } },
+  properties: { kind: { enum: [...KINDS] }, settings: connectionSettings },
 }
 
 export const tokenBodySchema: JsonSchema = {
@@ -74,6 +83,7 @@ export const tokenBodySchema: JsonSchema = {
       description: 'Other secret values of the connection. Write only.',
       additionalProperties: string,
     },
+    settings: connectionSettings,
   },
 }
 
@@ -209,7 +219,17 @@ const syncState: JsonSchema = {
 
 const connectorSummary: JsonSchema = {
   type: 'object',
-  required: ['id', 'name', 'auth', 'actions', 'risks', 'types', 'connections', 'webhooks'],
+  required: [
+    'id',
+    'name',
+    'auth',
+    'actions',
+    'risks',
+    'types',
+    'nativeTypes',
+    'connections',
+    'webhooks',
+  ],
   properties: {
     id: string,
     name: string,
@@ -239,6 +259,20 @@ const connectorSummary: JsonSchema = {
       properties: Object.fromEntries(RISKS.map(risk => [risk, { type: 'integer' }])),
     },
     types: { type: 'integer', description: 'The number of native types.' },
+    nativeTypes: {
+      type: 'array',
+      description:
+        'The native types of the connector. `shared` is the shared type that a native type maps onto.',
+      items: {
+        type: 'object',
+        required: ['name', 'title'],
+        properties: {
+          name: { ...string, description: 'For example `pull_request`.' },
+          title: string,
+          shared: { enum: ['person', 'message', 'thread', 'work-item', 'repo'] },
+        },
+      },
+    },
     connections: { type: 'integer', description: 'The connections of the tenant of the caller.' },
     webhooks: { type: 'boolean' },
     webhookUrl: { ...string, description: 'Give this URL to the service.' },

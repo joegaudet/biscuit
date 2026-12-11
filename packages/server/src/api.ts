@@ -6,6 +6,7 @@ import type {
   ConnectionKind,
   Link,
   RateLimit,
+  SharedType,
   StoredRecord,
   SyncState,
 } from '@biscuit-ts/core'
@@ -20,6 +21,13 @@ export interface ConnectorAuthSummary {
   readonly flow: 'redirect' | 'token' | 'none'
 }
 
+export interface NativeTypeSummary {
+  /** For example `pull_request`. */
+  readonly name: string
+  readonly title: string
+  readonly shared?: SharedType
+}
+
 export interface ConnectorSummary {
   readonly id: string
   readonly name: string
@@ -30,6 +38,11 @@ export interface ConnectorSummary {
   readonly risks: Readonly<Record<'read' | 'write' | 'destructive' | 'public', number>>
   /** The number of native types. */
   readonly types: number
+  /**
+   * The native types, with the shared type each maps onto. A browser uses it to find the
+   * shared type of a `RecordRef` with no import of a connector package.
+   */
+  readonly nativeTypes: readonly NativeTypeSummary[]
   /** The connections of the tenant of the caller. */
   readonly connections: number
   readonly webhooks: boolean

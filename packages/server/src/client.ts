@@ -5,6 +5,7 @@ import type {
   Approval,
   Connection,
   ConnectionKind,
+  Json,
   Link,
   Query,
   QueryPage,
@@ -25,6 +26,7 @@ export type {
   ConnectionDetail,
   ConnectorAuthSummary,
   ConnectorSummary,
+  NativeTypeSummary,
   Problem,
   RunResponse,
   SyncStatus,
@@ -103,12 +105,21 @@ export interface BiscuitClient {
     list(filter?: { connector?: string }): Promise<Connection[]>
     get(id: string): Promise<ConnectionDetail>
     /** Returns the URL of the service. Send the browser there. */
-    start(connector: string, options?: { kind?: ConnectionKind }): Promise<{ url: string }>
+    start(
+      connector: string,
+      options?: { kind?: ConnectionKind; settings?: Record<string, Json> },
+    ): Promise<{ url: string }>
     /** The OAuth redirect URL. The service sends the browser there: do not fetch it. */
     callbackUrl(connector: string): string
     createWithToken(
       connector: string,
-      options: { token: string; kind?: ConnectionKind; extra?: Record<string, string> },
+      options: {
+        token: string
+        kind?: ConnectionKind
+        extra?: Record<string, string>
+        /** Non-secret settings of this one connection, for example a base URL. */
+        settings?: Record<string, Json>
+      },
     ): Promise<Connection>
     remove(id: string): Promise<void>
   }
