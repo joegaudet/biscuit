@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/pet.schema.json",
+  "type": "object",
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "owner": { "$ref": "owner.schema.json" },
+    "friends": { "type": "array", "items": { "$ref": "#" } }
+  },
+  "required": ["id"],
+  "$defs": { "id": { "type": "string", "minLength": 1 } }
+}

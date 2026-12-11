@@ -44,7 +44,15 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
+    "@biscuit-ts/core": "workspace:^",
     "@sindresorhus/is": "^8.1.0",
-    "@biscuit-ts/core": "workspace:^"
+    "graphql": "^16.11.0",
+    "yaml": "^2.9.1"
+  },
+  "bin": {
+    "biscuit-codegen": "./dist/bin.js"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1"
   }
 }
