@@ -422,7 +422,37 @@ More open questions from the build:
 - OQ-11 Per-connection webhook secrets, binary HTTP bodies and a connector that borrows the
   connection of another connector are not in the contract yet.
 
+## Answers from Joe (2026-12-11)
+
+These answers close open questions. Where an answer and an older section differ, the answer wins.
+
+- ANS-1 (OQ-8) The name Biscuit stands.
+- ANS-2 (OQ-7) The gem is `biscuit-ts-rails`. The Python package stays `biscuit-django`.
+- ANS-3 (OQ-9) "Create an issue" is a `write` action.
+- ANS-4 (OQ-10) The GitHub runner-token actions leave the default tool set. A host app adds
+  them by name.
+- ANS-5 (OQ-1) Automation rules (FW-1) and a hosted form (FW-3) are in the first release. The
+  hosted form is a deploy kit: one command that puts the Biscuit server and worker on servers
+  that the owner rents and controls. It is not a multi-tenant service. The workflow builder
+  stays in Future work.
+- ANS-6 Kiln issues. Kiln gets its own data API for issues first, in the Kiln repo. Then the
+  Kiln connector reads and creates issues through that API, as `write` actions.
+- ANS-7 (OQ-6) The repo `joegaudet/biscuit` exists. The npm org `biscuit-ts` comes with the
+  first release.
+
+New work items from the answers:
+
+- WI-N1 Rename the gem to `biscuit-ts-rails` (ANS-2).
+- WI-N2 Set the class of each "create an issue" action to `write` (ANS-3).
+- WI-N3 Remove the runner-token actions from the default tool set of GitHub (ANS-4).
+- WI-N4 Automation rules: "when X in one service, do Y in another" (ANS-5). It needs a design
+  section in this plan before code.
+- WI-N5 The deploy kit (ANS-5): containers for the web process, the worker and Postgres, and a
+  recipe for a rented server.
+- WI-N6 The issues API of Kiln, then issues in the Kiln connector (ANS-6).
+
 ## Changelog
 
 - 2026-12-11 · Drafted from the 30-question intake.
 - 2026-12-11 · Added the build record (DEV-1 to DEV-12) and OQ-7 to OQ-11.
+- 2026-12-11 · Added the answers from Joe (ANS-1 to ANS-7) and WI-N1 to WI-N6.

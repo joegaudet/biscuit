@@ -279,6 +279,39 @@ Order: C1 → C2 → C3. C4 and C5 follow and do not block Track B. C6 and C7 co
 - OQ-3 The name of the meeting and booking product, if it is not "Inlay".
 - OQ-4 Which Dovetail adapters must carry signals in the first version (WI-C6)?
 
+## Answers from Joe (2026-12-11, second round)
+
+These answers close the open questions. Where an answer and an older section differ, the answer
+wins.
+
+- ANS-1 (OQ-1) On-premises Exchange is needed now. An Exchange Web Services connector is part
+  of Track A (WI-A8). This replaces DEC-5.
+- ANS-2 (OQ-2) The booking module has two parts, in one module:
+  - **Meeting bookings.** A user in the app picks people, the module finds a time that is free
+    for all, reserves an Inlay meeting room, and makes the calendar event with the room link.
+  - **Host bookings.** A public page where a guest takes a free slot of a host. It has team
+    round-robin and payments in the first version.
+- ANS-3 (OQ-4) The signal frame works on four paths in the first version: the Node WebSocket
+  server, Rails (Action Cable), Django (Channels) and the Vercel demo relay. The Vercel relay
+  carries signals for peer-to-peer calls only: it cannot run a media server.
+- ANS-4 (OQ-3) No answer yet. The name stays "Inlay".
+
+Changed and new work items:
+
+- WI-A8 Exchange Web Services connector (calendar and contacts), for on-premises Exchange.
+  It runs beside WI-A4 and WI-A6.
+- WI-B6 now has both parts of ANS-2. The first slice on `claude/booking-module` is the host
+  part without round-robin and payments.
+- WI-B12 Meeting bookings: find a time for a set of people (on WI-A5), reserve the room, and
+  write the event.
+- WI-B13 Round-robin for host bookings: a pool of hosts and a fair assignment rule.
+- WI-B14 Payments for host bookings, behind a provider interface. A booking that needs a
+  payment is not confirmed before the payment is. The slot hold has a time limit.
+- WI-C6 now names its adapters: Rails, Django and the Vercel demo relay (ANS-3).
+
+New risk: **payments** on a public page with no login. The payment provider, the refund rule and
+the hold time need a decision before WI-B14.
+
 ## Changelog
 
 - 2026-12-11 · Drafted after the discussion of CalDAV, Exchange, booking and meetings.
@@ -288,3 +321,5 @@ Order: C1 → C2 → C3. C4 and C5 follow and do not block Track B. C6 and C7 co
   in Inlay, the tracks start together.
 - 2026-12-11 · Booking and meetings are modules, not apps (DEC-12). A reference host app mounts
   both.
+- 2026-12-11 · Second round of answers from Joe: Exchange now (WI-A8), two kinds of booking
+  with round-robin and payments (WI-B12 to WI-B14), and four signal paths (WI-C6).
