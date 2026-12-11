@@ -1,0 +1,103 @@
+{
+  "name": "@biscuit-ts/marquetry",
+  "version": "0.0.0",
+  "description": "Biscuit in Marquetry: catalog entries for the shared types, the approval card for generated UI, and tool components for a chat.",
+  "keywords": [
+    "ember-addon",
+    "ember",
+    "biscuit",
+    "marquetry",
+    "generative-ui",
+    "ember-workbench",
+    "agents"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/biscuit.git",
+    "directory": "packages/marquetry"
+  },
+  "homepage": "https://ember-workbench.dev/biscuit/",
+  "bugs": "https://github.com/joegaudet/biscuit/issues",
+  "exports": {
+    ".": {
+      "types": "./declarations/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./addon-main.js": "./addon-main.cjs"
+  },
+  "typesVersions": {
+    "*": {
+      "*": [
+        "declarations/*"
+      ]
+    }
+  },
+  "files": [
+    "addon-main.cjs",
+    "declarations",
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rollup --config",
+    "typecheck": "ember-tsc --noEmit"
+  },
+  "dependencies": {
+    "@biscuit-ts/core": "workspace:^",
+    "@ember/test-waiters": "^4.1.2",
+    "@embroider/addon-shim": "^1.10.3",
+    "@sindresorhus/is": "^8.1.0",
+    "decorator-transforms": "^2.4.0"
+  },
+  "peerDependencies": {
+    "@biscuit-ts/ember": "workspace:^",
+    "@ember-marquetry/chat": "^2.0.1",
+    "@ember-marquetry/core": "^2.0.1",
+    "@ember-marquetry/ember": "^2.0.1",
+    "ember-source": ">= 6.12.0",
+    "zod": "^4.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@ember-marquetry/chat": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "ember": {
+    "edition": "octane"
+  },
+  "ember-addon": {
+    "version": 2,
+    "type": "addon",
+    "main": "addon-main.cjs"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.13",
+    "@babel/plugin-transform-typescript": "^7.29.15",
+    "@babel/runtime": "^7.29.15",
+    "@biscuit-ts/ember": "workspace:^",
+    "@ember-marquetry/core": "^2.0.1",
+    "@ember-marquetry/ember": "^2.0.1",
+    "@ember/library-tsconfig": "^3.0.0",
+    "@embroider/addon-dev": "^8.5.0",
+    "@glimmer/component": "^2.2.1",
+    "@glimmer/tracking": "^1.1.2",
+    "@glint/ember-tsc": "^1.14.4",
+    "@glint/template": "^1.11.1",
+    "@rollup/plugin-babel": "^7.1.0",
+    "babel-plugin-ember-template-compilation": "^4.0.1",
+    "ember-source": "~7.3.1",
+    "rollup": "^4.68.7",
+    "typescript": "~6.0.3",
+    "zod": "^4.6.7"
+  }
+}

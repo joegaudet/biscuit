@@ -20,3 +20,8 @@ minimumReleaseAgeExclude:
   - '@harnessed-ts/qunit@0.13.2'
   - '@harnessed-ts/resolve@0.13.2'
   - '@harnessed-ts/should@0.13.2'
+  - '@ember-marquetry/chat@2.0.1'
+  - '@ember-marquetry/core@2.0.1'
+  - '@ember-marquetry/ember@2.0.1'
+  - '@ember-marquetry/markdown@2.0.1'
+  - '@ember-marquetry/mcp-apps@2.0.1'
