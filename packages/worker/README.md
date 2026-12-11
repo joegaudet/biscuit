@@ -65,8 +65,7 @@ import { biscuit, pool } from './shared.js'
 
 export async function main(): Promise<void> {
   const worker = createWorker(biscuit, {
-    // The store lists the connections of one tenant only. The host app names the tenants.
-    tenants: async () => (await pool.query('select id from tenants')).rows.map(row => row.id),
+    // No `tenants`: the Postgres store lists each connection that is not removed.
     logger: console,
   })
   worker.on('error', event => metrics.count('biscuit.sync.error', event))
@@ -112,7 +111,7 @@ const off = worker.on('page', event => {}) // 'page' | 'error' | 'rate-limit' | 
 
 | Option                | Default | Use                                                                           |
 | --------------------- | ------- | ----------------------------------------------------------------------------- |
-| `tenants`             |         | The tenants to sync: a list, or a function that runs on each pass.            |
+| `tenants`             |         | The tenants to sync: a list, or a function that runs on each pass. Optional.  |
 | `connections`         |         | Instead of `tenants`: a function that returns the connections to sync.        |
 | `concurrency`         | `4`     | Pulls that run at one time in this process.                                   |
 | `perConnection`       | `1`     | Pulls of one connection that run at one time in this process.                 |
@@ -125,7 +124,7 @@ const off = worker.on('page', event => {}) // 'page' | 'error' | 'rate-limit' | 
 | `idleMs`              | `5000`  | The loop looks for new connections and new work this often at least.          |
 | `retryMs`             | `1000`  | The loop waits this long when another worker has the lease of due work.       |
 | `lease`               |         | A lease of your own. See "The lease".                                         |
-| `leaseMs`             | `60000` | The window of the default lease.                                              |
+| `leaseMs`             | `60000` | The time to live of the default lease.                                        |
 | `estimateTotal`       |         | `(connection, resource) => number`: lets `status()` give a percent.           |
 | `logger`              | none    | `{ debug?, info?, warn?, error? }`, each `(message, fields)`. `console` fits. |
 | `now`, `sleep`        | real    | For tests.                                                                    |
@@ -309,54 +308,103 @@ transition for each of those writes.
 
 ## The lease
 
-Two worker processes must not run one (connection, resource) at one time. The `Store` contract
-has no lock, so the worker builds a lease from `store.claimDelivery`. That method is atomic: of
-many callers with one id, one gets `true`.
+Two worker processes must not run one (connection, resource) at one time. The worker takes a
+lease for each turn. It has two lease providers and picks one by itself:
 
-How it works:
+| The store has    | Default provider                    | Who measures the time |
+| ---------------- | ----------------------------------- | --------------------- |
+| `store.lease`    | `storeLease(store, { ttlMs })`      | The store             |
+| no `store.lease` | `deliveryLease(store, { leaseMs })` | The worker clocks     |
+
+`memoryStore` and the Postgres store of `@biscuit-ts/store` both have `store.lease`. So
+`storeLease` is the default with both. Pass `lease` to use another provider.
+
+In each case the holder reads the `SyncState` again after it gets the lease. Work that another
+worker finished a moment ago does not run twice.
+
+### The default: `storeLease`
+
+- The key is `biscuit.worker:<connection>/<resource>`. The time to live is `leaseMs`
+  (60 seconds).
+- `store.lease(key, ttlMs)` gives the key to one caller. The Postgres store keeps one row for
+  each key, with an owner token and an expiry. The expiry uses the clock of the database.
+- The worker renews the lease in two places. A timer renews it each `leaseMs / 3` while the
+  turn runs. The worker also renews it after each pull, right before it writes the page.
+- A renew that returns `false` means the lease is lost. The page is dropped: nothing is stored
+  and the cursor does not move. The turn ends.
+- After a turn, the worker releases the lease. The next turn can start at once.
+
+### The guarantee of `storeLease`
+
+With one worker process: one pull at most runs for each (connection, resource). No condition.
+
+With many worker processes on one store:
+
+> The store never gives one key to two holders at one time, by the clock of the store. The
+> clocks of the workers are not compared, so a clock difference between workers has no effect.
+>
+> Before a worker writes a page, the store confirms that the worker still holds the lease, and
+> gives it a full `leaseMs` from that moment. So no two workers apply a page or write the
+> cursor of one (connection, resource) at one time, when one apply plus one cursor write takes
+> less than `leaseMs`.
+
+The lease cannot stop a write that has started. When one apply plus one cursor write takes
+longer than `leaseMs`, and the timer could not renew (the process hung, or the store gave no
+answer), a second worker can take the key. Then two workers can overlap for one page. The
+effect is that a page is read and applied twice, or the stored cursor moves back and pages are
+read again. The changes are upserts, so no record is lost and none is wrong. The cursor never
+skips a page.
+
+Two workers can still run a **pull** of one resource at one time in one case: the first holder
+lost its lease during a slow pull. Its page is dropped, so only one result is stored.
+
+The time that a worker keeps a lease with no renew is measured in that worker only (time that
+passed since its last renew). It is never compared with another clock.
+
+### When a worker dies with the lease
+
+Nothing must clean up. The lease of the dead worker expires in the store, `leaseMs` at most
+after its last renew. Then another worker takes it over and starts at the stored cursor.
+
+### The fallback: `deliveryLease`
+
+A store with no `lease` method has no lock. For it, the worker builds a lease from
+`store.claimDelivery`. That method is atomic: of many callers with one id, one gets `true`.
 
 - Time is cut in windows of `leaseMs` (60 seconds). Each key has its own window edges.
 - The id of a claim is `<connection>/<resource>@<window number>`, under the connector name
   `biscuit.worker-lease`. One worker at most gets each window of each key.
 - The holder starts no pull and no write in the last 10 seconds of its window (the margin).
-- The holder reads the `SyncState` again after it gets the lease. Work that another worker
-  finished a moment ago does not run twice.
 - After a turn, the holder calls `store.releaseDelivery`, so the next turn can start at once.
 - A pull that ends after the lease is dropped: nothing is stored and the cursor does not move.
 
-### The guarantee
-
-With one worker process: one pull at most runs for each (connection, resource). No condition.
-
-With many worker processes on one store: two workers never hold the lease of one key at one
-time, when the clocks of the workers differ by less than the margin.
-
-The lease is checked before each pull and again before each apply. It cannot stop a write that
-has started. So the full statement is:
+Its guarantee depends on the clocks of the workers:
 
 > No two workers pull, apply or write the cursor of one (connection, resource) at one time,
 > when (clock difference) + (time of one apply plus one cursor write) is less than the margin
 > of 10 seconds.
 
-When that condition breaks, two workers can overlap for one page. The effect is that a page is
-read and applied twice, or the stored cursor moves back and pages are read again. The changes
-are upserts, so no record is lost and none is wrong. The cursor never skips a page.
+When that condition breaks, two workers can overlap for one page, with the same effect as above.
 
-### When a worker dies with the lease
-
-Nothing must clean up. The claim of the dead worker names one window (two, when it took the
-lease near a window edge). No other worker runs that resource until those windows end. Then the
-next window is free. The wait is `leaseMs` at most in the common case, and `2 × leaseMs` at
-most. The next worker starts at the stored cursor.
-
-The Postgres store deletes old delivery rows by itself (`deliveryTtlMs`).
+When a worker dies with this lease, its claim names one window (two, near a window edge). No
+other worker runs that resource until those windows end: `2 × leaseMs` at most.
 
 A store with no `releaseDelivery` still works. Then one resource gets one turn in each window
 (or in each two windows), so set `sliceMs` and `slicePages` high for a faster backfill.
 
+To use this provider with a store that has `lease`, pass it:
+
+```ts
+import { createWorker, deliveryLease } from '@biscuit-ts/worker'
+
+const worker = createWorker(biscuit, { lease: deliveryLease(biscuit.store) })
+```
+
 ### A lease of your own
 
-Pass `lease` for a stronger guarantee. A Postgres advisory lock needs no clock:
+A `LeaseProvider` has one method, `acquire(key)`. A lease has `expiresAt`, `release()` and an
+optional `renew()`. With `renew`, the worker calls it before it writes each page. A Postgres
+advisory lock needs no clock at all:
 
 ```ts
 import type { LeaseProvider } from '@biscuit-ts/worker'
@@ -390,7 +438,9 @@ Postgres frees each lock at once. This example is a sketch: no test of this pack
 
 ## Limits of this version
 
-- The worker needs `tenants` or `connections`. The store cannot list each connection.
+- With a store that has no `listSyncableConnections`, the worker needs `tenants` or
+  `connections`. With neither, it syncs nothing.
+- With no `tenants` and no `connections`, each pass reads the whole connection list of the store.
 - Each pass reads the sync states of each connection. That is one query for each connection.
 - The failure count and the rate-limit wait live in the text of `SyncState.error`.
 - The link pass runs inside `biscuit.apply`. The worker has no link pass of its own.

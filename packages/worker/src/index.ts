@@ -14,8 +14,8 @@ export type {
   WorkerLogger,
   WorkerOptions,
 } from './worker.js'
-export { deliveryLease, LEASE_NAMESPACE } from './lease.js'
-export type { DeliveryLeaseOptions, Lease, LeaseProvider } from './lease.js'
+export { deliveryLease, LEASE_NAMESPACE, STORE_LEASE_PREFIX, storeLease } from './lease.js'
+export type { DeliveryLeaseOptions, Lease, LeaseProvider, StoreLeaseOptions } from './lease.js'
 export {
   ConnectionLifecycle,
   ConnectionState,

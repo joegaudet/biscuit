@@ -1,7 +1,16 @@
+import { randomBytes } from 'node:crypto'
 import { BiscuitError } from '@biscuit-ts/core'
-import type { SyncState } from '@biscuit-ts/core'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { createWorker, deliveryLease, initialStatus } from '../src/index.js'
+import type { Lease, SyncState } from '@biscuit-ts/core'
+import { pgliteDb, postgresStore } from '@biscuit-ts/store'
+import { PGlite } from '@electric-sql/pglite'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  createWorker,
+  deliveryLease,
+  initialStatus,
+  STORE_LEASE_PREFIX,
+  storeLease,
+} from '../src/index.js'
 import type { LeaseProvider, WorkerEvents } from '../src/index.js'
 import { createHarness, START, tick, TOKEN } from './harness.js'
 import type { Harness } from './harness.js'
@@ -461,8 +470,33 @@ describe('failures', () => {
   })
 })
 
-describe('many workers on one store', () => {
+// The same test runs on the memory store and on the Postgres store (PGlite). Both have
+// `store.lease`, so the worker uses `storeLease` by default.
+const pglite = new PGlite()
+afterAll(() => pglite.close())
+let schemas = 0
+async function postgresHarness(): Promise<Harness> {
+  schemas += 1
+  const store = postgresStore({
+    db: pgliteDb(pglite),
+    // A key for this test run only.
+    encryptionKey: randomBytes(32).toString('base64'),
+    schema: `worker_${schemas}`,
+  })
+  await store.migrate()
+  return createHarness({ store })
+}
+
+describe.each([
+  ['memoryStore', async () => createHarness()],
+  ['postgresStore on PGlite', postgresHarness],
+] as const)('many workers on one store: %s', (_name, makeHarness) => {
+  beforeEach(async () => {
+    h = await makeHarness()
+  })
+
   it('never runs one resource in two workers at one time, and reads each page once', async () => {
+    expect(h.store.lease).toBeTypeOf('function')
     for (const id of ['c1', 'c2', 'c3']) {
       await h.connect(id)
       h.seed(`account-${id}`, 'issues', 60)
@@ -512,6 +546,145 @@ describe('many workers on one store', () => {
     expect(await h.ids()).toHaveLength(300)
   })
 
+  it('does not run a resource while another holder has the store lease', async () => {
+    await h.connect('c1')
+    h.seed('account-c1', 'issues', 5)
+    // Another worker holds the lease of `issues`, in the store.
+    const other = await h.store.lease?.(`${STORE_LEASE_PREFIX}c1/issues`, 60_000)
+    expect(other).toBeDefined()
+    const worker = h.worker()
+    const blocked = await worker.runOnce()
+    expect(blocked).toMatchObject({ runs: 1, skipped: 1, due: 1 })
+    expect(h.service.pulls.map(pull => pull.resource)).toEqual(['comments'])
+    await other?.release()
+    expect(await worker.runOnce()).toMatchObject({ runs: 1, due: 0 })
+    expect((await states('c1')).issues).toMatchObject({ phase: 'poll', records: 5 })
+  })
+
+  it('drops the page of a holder that lost the store lease during the pull', async () => {
+    await h.connect('c1')
+    h.seed('account-c1', 'issues', 30)
+    // Keeps each lease that the store gives, so the test can take one away.
+    const given = new Map<string, Lease>()
+    const lease = h.store.lease!.bind(h.store)
+    h.store.lease = async (key, ttlMs) => {
+      const made = await lease(key, ttlMs)
+      if (made) given.set(key, made)
+      return made
+    }
+    let steal = true
+    h.service.onPull = async (_context, name) => {
+      if (!steal || name !== 'issues') return
+      steal = false
+      // The lease row goes to another holder, as after an expiry and a takeover.
+      const key = `${STORE_LEASE_PREFIX}c1/issues`
+      await given.get(key)?.release()
+      expect(await lease(key, 60_000)).toBeDefined()
+    }
+    const worker = h.worker()
+    const summary = await worker.runOnce({ connectionIds: ['c1'] })
+    expect(summary.pages).toBe(1) // comments
+    expect((await states('c1')).issues).toBeUndefined()
+    expect((await h.ids()).filter(id => id.startsWith('issues-'))).toEqual([])
+  })
+})
+
+describe('the store lease', () => {
+  it('takes over after a dead worker, when the lease expires in the store', async () => {
+    await h.connect('c1')
+    h.seed('account-c1', 'issues', 5)
+    // A worker took each lease and died: it never releases.
+    expect(await h.store.lease?.(`${STORE_LEASE_PREFIX}c1/issues`, 60_000)).toBeDefined()
+    expect(await h.store.lease?.(`${STORE_LEASE_PREFIX}c1/comments`, 60_000)).toBeDefined()
+    const worker = h.worker({ leaseMs: 60_000 })
+    expect(await worker.runOnce()).toMatchObject({ runs: 0, skipped: 2, due: 2, pages: 0 })
+    h.clock.time += 59_999
+    expect(await worker.runOnce()).toMatchObject({ runs: 0, skipped: 2 })
+    // The memory store reads the clock of the harness: one time to live later, the lease is free.
+    h.clock.time += 1
+    expect(await worker.runOnce()).toMatchObject({ runs: 2, due: 0 })
+    expect((await states('c1')).issues).toMatchObject({ phase: 'poll', records: 5 })
+  })
+
+  it('renews before the write of each page, so a long turn keeps the lease', async () => {
+    await h.connect('c1')
+    h.seed('account-c1', 'issues', 50)
+    h.service.onPull = (_context, name) => {
+      // Each pull takes 40 seconds. Five pages take longer than one time to live.
+      if (name === 'issues') h.clock.time += 40_000
+    }
+    const worker = h.worker({ leaseMs: 60_000, sliceMs: 600_000 })
+    await worker.runOnce({ connectionIds: ['c1'] })
+    expect((await states('c1')).issues).toMatchObject({ phase: 'poll', records: 50 })
+    // Released at the end: another holder gets it at once.
+    expect(await h.store.lease?.(`${STORE_LEASE_PREFIX}c1/issues`, 1000)).toBeDefined()
+  })
+
+  it('drops a page whose pull outlived the time to live', async () => {
+    await h.connect('c1')
+    h.seed('account-c1', 'issues', 30)
+    let slow = true
+    h.service.onPull = (_context, name) => {
+      if (slow && name === 'issues') h.clock.time += 120_000
+    }
+    const worker = h.worker({ leaseMs: 60_000 })
+    const summary = await worker.runOnce({ connectionIds: ['c1'] })
+    expect(summary.pages).toBe(1) // comments
+    expect((await states('c1')).issues).toBeUndefined()
+    slow = false
+    await worker.runOnce({ budgetMs: 1000 })
+    expect((await states('c1')).issues).toMatchObject({ phase: 'poll', records: 30 })
+  })
+
+  it('storeLease: a stale holder gets false from renew and expiresAt 0', async () => {
+    const provider = storeLease(
+      { lease: (key, ttlMs) => h.store.lease!(key, ttlMs) },
+      { ttlMs: 60_000, renewEveryMs: 0, now: h.now },
+    )
+    const first = await provider.acquire('k')
+    expect(first?.expiresAt).toBe(START + 60_000)
+    expect(await provider.acquire('k')).toBeUndefined()
+    h.clock.time += 30_000
+    expect(await first?.renew?.()).toBe(true)
+    expect(first?.expiresAt).toBe(START + 90_000)
+    h.clock.time += 60_000
+    const second = await provider.acquire('k')
+    expect(second).toBeDefined()
+    expect(await first?.renew?.()).toBe(false)
+    expect(first?.expiresAt).toBe(0)
+    await first?.release()
+    expect(await provider.acquire('k')).toBeUndefined()
+  })
+})
+
+describe('the connections of the store', () => {
+  it('needs no tenants option when the store has listSyncableConnections', async () => {
+    await h.connect('c1')
+    await h.connect('c2', { tenant: 't2' })
+    await h.connect('gone', { tenant: 't3', status: 'removed' })
+    h.seed('account-c1', 'issues', 3)
+    h.seed('account-c2', 'issues', 4)
+    const worker = createWorker(h.biscuit, { now: h.now, sleep: h.sleep })
+    await worker.runOnce()
+    expect((await states('c1')).issues).toMatchObject({ phase: 'poll', records: 3 })
+    expect((await states('c2')).issues).toMatchObject({ phase: 'poll', records: 4 })
+    expect(h.service.pulls.some(pull => pull.connectionId === 'gone')).toBe(false)
+    expect((await worker.status('c2')).connectionId).toBe('c2')
+  })
+
+  it('syncs nothing with no tenants option on a store that cannot list', async () => {
+    await h.connect('c1')
+    delete (h.store as { listSyncableConnections?: unknown }).listSyncableConnections
+    const worker = createWorker(h.biscuit, { now: h.now, sleep: h.sleep })
+    expect(await worker.runOnce()).toMatchObject({ runs: 0, pages: 0 })
+  })
+})
+
+describe('the deliveryLease fallback (a store with no lease)', () => {
+  beforeEach(() => {
+    delete (h.store as { lease?: unknown }).lease
+  })
+
   it('does not run a resource while a dead worker holds its lease, and takes over after it', async () => {
     await h.connect('c1')
     h.seed('account-c1', 'issues', 5)
@@ -549,7 +722,9 @@ describe('many workers on one store', () => {
     await worker.runOnce({ budgetMs: 1000 })
     expect((await states('c1')).issues).toMatchObject({ phase: 'poll', records: 30 })
   })
+})
 
+describe('the lease option', () => {
   it('uses the lease hook of the options', async () => {
     await h.connect('c1')
     const log: string[] = []
@@ -573,6 +748,7 @@ describe('many workers on one store', () => {
     await h.connect('c1')
     h.seed('account-c1', 'issues', 30)
     delete (h.store as { releaseDelivery?: unknown }).releaseDelivery
+    delete (h.store as { lease?: unknown }).lease
     const worker = h.worker({ slicePages: 1, leaseMs: 60_000 })
     await worker.runOnce()
     // The window is used up: the next turn waits for the next window.

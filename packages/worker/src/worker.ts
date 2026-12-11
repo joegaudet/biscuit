@@ -15,7 +15,7 @@ import type {
   SyncState,
 } from '@biscuit-ts/core'
 import { isFunction, isNumber, isPlainObject, isString } from '@sindresorhus/is'
-import { deliveryLease } from './lease.js'
+import { deliveryLease, storeLease } from './lease.js'
 import type { Lease, LeaseProvider } from './lease.js'
 import { nextStatus } from './lifecycle.js'
 import type { LifecycleEvent } from './lifecycle.js'
@@ -46,8 +46,9 @@ type Source<T> = T | (() => T | Promise<T>)
 
 export interface WorkerOptions {
   /**
-   * The tenants to sync. The `Store` contract can list the connections of one tenant only, so
-   * the host app names the tenants. A function runs again on each pass.
+   * The tenants to sync. A function runs again on each pass. Optional when the store has
+   * `listSyncableConnections`: with neither `tenants` nor `connections`, the worker syncs each
+   * connection of the store that is not removed. A store with no such method needs one of the two.
    */
   readonly tenants?: Source<readonly string[]>
   /** Instead of `tenants`: the connections to sync, for a host app that has its own list. */
@@ -71,9 +72,12 @@ export interface WorkerOptions {
   readonly idleMs?: number
   /** The loop waits this long when due work could not run (another worker has the lease). Default 1000. */
   readonly retryMs?: number
-  /** The lease across worker processes. Default: `deliveryLease(biscuit.store, { leaseMs })`. */
+  /**
+   * The lease across worker processes. Default: `storeLease(biscuit.store, { ttlMs: leaseMs })`
+   * when the store has `lease`, else `deliveryLease(biscuit.store, { leaseMs })`.
+   */
   readonly lease?: LeaseProvider
-  /** The window of the default lease. Default 60000. */
+  /** The time to live of the default lease (or the window of `deliveryLease`). Default 60000. */
   readonly leaseMs?: number
   /**
    * The count of records that a backfill will read, when the host app can know it. With it,
@@ -372,12 +376,18 @@ export function createWorker(biscuit: Biscuit, options: WorkerOptions = {}): Wor
   const rateLimitFallbackMs = Math.max(1000, options.rateLimitFallbackMs ?? 60_000)
   const idleMs = Math.max(1, options.idleMs ?? 5000)
   const retryMs = Math.max(1, options.retryMs ?? 1000)
+  const storeLeaseFn = store.lease
   const leases =
     options.lease ??
-    deliveryLease(store, {
-      now,
-      ...(options.leaseMs === undefined ? {} : { leaseMs: options.leaseMs }),
-    })
+    (isFunction(storeLeaseFn)
+      ? storeLease(
+          { lease: (key, ttlMs) => storeLeaseFn.call(store, key, ttlMs) },
+          { now, ...(options.leaseMs === undefined ? {} : { ttlMs: options.leaseMs }) },
+        )
+      : deliveryLease(store, {
+          now,
+          ...(options.leaseMs === undefined ? {} : { leaseMs: options.leaseMs }),
+        }))
 
   const listeners = new Map<keyof WorkerEvents, Set<(payload: never) => void>>()
   /** Keys of (connection, resource) that this process runs now. */
@@ -410,15 +420,34 @@ export function createWorker(biscuit: Biscuit, options: WorkerOptions = {}): Wor
     return isFunction(source) ? await source() : source
   }
 
+  /** Each connection of the store that is not removed, when the store can list them. */
+  async function syncableConnections(): Promise<Connection[] | undefined> {
+    if (!isFunction(store.listSyncableConnections)) return undefined
+    const all: Connection[] = []
+    let cursor: string | undefined
+    for (let page = 0; page < 10_000; page += 1) {
+      const result = await store.listSyncableConnections({
+        limit: 500,
+        ...(cursor === undefined ? {} : { cursor }),
+      })
+      all.push(...result.connections)
+      cursor = result.cursor
+      if (cursor === undefined) break
+    }
+    return all
+  }
+
   async function listConnections(only?: readonly string[]): Promise<Connection[]> {
     let all: Connection[]
     if (options.connections) {
       all = [...(await options.connections())]
-    } else {
+    } else if (options.tenants !== undefined) {
       all = []
       for (const tenant of await resolveTenants()) {
         all.push(...(await store.listConnections(tenant)))
       }
+    } else {
+      all = (await syncableConnections()) ?? []
     }
     if (!only) return all
     const wanted = new Set(only)
@@ -568,7 +597,9 @@ export function createWorker(biscuit: Biscuit, options: WorkerOptions = {}): Wor
               `Resource "${resource.name}" returned a page with no cursor and done: false.`,
             )
           }
-          if (now().getTime() >= lease.expiresAt) {
+          // A lease that can renew asks the lock itself, right before the write of the page.
+          const kept = lease.renew ? await lease.renew() : true
+          if (!kept || now().getTime() >= lease.expiresAt) {
             // The pull took longer than the lease. Another worker may run now, so this page
             // is dropped: nothing is written, and the cursor does not move.
             logger.warn?.('A pull outlived its lease. The page is dropped.', {
@@ -970,11 +1001,16 @@ export function createWorker(biscuit: Biscuit, options: WorkerOptions = {}): Wor
     } else if (options.connections) {
       const found = (await options.connections()).find(connection => connection.id === connectionId)
       if (found) return (await store.getConnection(found.tenant, found.id)) ?? found
-    } else {
+    } else if (options.tenants !== undefined) {
       for (const candidate of await resolveTenants()) {
         const found = await store.getConnection(candidate, connectionId)
         if (found) return found
       }
+    } else {
+      const found = (await syncableConnections())?.find(
+        connection => connection.id === connectionId,
+      )
+      if (found) return found
     }
     throw new BiscuitError('NOT_FOUND', `Connection ${connectionId} was not found.`)
   }

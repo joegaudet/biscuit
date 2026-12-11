@@ -142,11 +142,11 @@ export interface Harness {
   ids(tenant?: string): Promise<string[]>
 }
 
-export function createHarness(): Harness {
+export function createHarness(options: { store?: Store } = {}): Harness {
   const service = createService()
   const clock = { time: START }
   const now = (): Date => new Date(clock.time)
-  const store = memoryStore({ now })
+  const store = options.store ?? memoryStore({ now })
   const sleeps: number[] = []
   const harness: Harness = {
     service,

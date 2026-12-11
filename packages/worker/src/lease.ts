@@ -1,7 +1,8 @@
 // The lease that keeps two worker processes off one (connection, resource).
 //
-// The `Store` contract has no lock. The default lease builds one from `claimDelivery`, the one
-// atomic "first caller wins" method of the contract. See the README for the exact guarantee.
+// Two providers. `storeLease` uses `store.lease`, when the store has it: the store measures the
+// expiry with its own clock. `deliveryLease` is the fallback for a store with no `lease`: it
+// builds windows from `claimDelivery`. See the README for the exact guarantee of each.
 import type { Store } from '@biscuit-ts/core'
 import { isFunction } from '@sindresorhus/is'
 
@@ -11,6 +12,11 @@ export interface Lease {
    * `Infinity` for a lease with no clock (an advisory lock).
    */
   readonly expiresAt: number
+  /**
+   * Optional: asks the lock for more time. `false` when the lease is lost: the holder must write
+   * nothing more. The worker calls it before it writes each page.
+   */
+  renew?(): Promise<boolean>
   /** Gives the lease back. Safe to call after the expiry. Must not throw for a lost lease. */
   release(): Promise<void>
 }
@@ -87,6 +93,81 @@ export function deliveryLease(
         expiresAt = endOf(window + 1)
       }
       return { expiresAt, release }
+    },
+  }
+}
+
+export interface StoreLeaseOptions {
+  /** The time to live of a lease. Each renew sets it again. Default 60000. */
+  readonly ttlMs?: number
+  /**
+   * While a turn runs, the lease is renewed this often by a timer, so a slow pull keeps it.
+   * `0` turns the timer off. Default: a third of `ttlMs`.
+   */
+  readonly renewEveryMs?: number
+  /** Measures time that passed in this process only. It is never compared with another clock. */
+  readonly now?: () => Date
+}
+
+/** The prefix of the worker keys in `store.lease`. */
+export const STORE_LEASE_PREFIX = 'biscuit.worker:'
+
+/**
+ * A lease on top of `store.lease`. The store decides who holds a key, with its own clock (the
+ * database clock in the Postgres store). The clocks of the workers are not compared.
+ */
+export function storeLease(
+  store: { lease: NonNullable<Store['lease']> },
+  options: StoreLeaseOptions = {},
+): LeaseProvider {
+  const ttlMs = Math.max(1000, options.ttlMs ?? 60_000)
+  const renewEveryMs = Math.max(0, options.renewEveryMs ?? ttlMs / 3)
+  const now = options.now ?? (() => new Date())
+
+  return {
+    async acquire(key) {
+      // The local expiry counts from before the call, so it is never later than the real one.
+      let since = now().getTime()
+      const held = await store.lease(`${STORE_LEASE_PREFIX}${key}`, ttlMs)
+      if (!held) return undefined
+      let lost = false
+      let pending: Promise<boolean> | undefined
+
+      const renew = (): Promise<boolean> => {
+        if (lost) return Promise.resolve(false)
+        pending ??= (async () => {
+          const asked = now().getTime()
+          try {
+            if (await held.renew(ttlMs)) since = asked
+            else lost = true
+          } catch {
+            // The store gave no answer. The old expiry still counts; the next renew asks again.
+          } finally {
+            pending = undefined
+          }
+          return !lost && now().getTime() < since + ttlMs
+        })()
+        return pending
+      }
+
+      const timer =
+        renewEveryMs > 0
+          ? setInterval(() => void renew().catch(() => false), renewEveryMs)
+          : undefined
+      timer?.unref?.()
+
+      return {
+        get expiresAt() {
+          return lost ? 0 : since + ttlMs
+        },
+        renew,
+        async release() {
+          if (timer) clearInterval(timer)
+          await pending?.catch(() => false)
+          lost = true
+          await held.release().catch(() => undefined)
+        },
+      }
     },
   }
 }
