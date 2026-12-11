@@ -595,7 +595,7 @@ describe('connections', () => {
       body: { settings: body.settings },
     })
     expect(start.status).toBe(403)
-    expect(calls.filter(made => made.url.includes('internal.test'))).toEqual([])
+    expect(calls.filter(made => made.url.href.includes('internal.test'))).toEqual([])
   })
 
   it('passes the settings of one connection to the connector', async () => {
