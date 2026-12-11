@@ -8,6 +8,7 @@ import {
   serializeArguments,
   slack,
   slackAdmin,
+  slackClassify,
   slackRateLimit,
 } from '../src/index.js'
 import { connectionMeta, slackRoutes, TEAM } from './helpers.js'
@@ -246,22 +247,62 @@ describe('`{ ok: false }` answers', () => {
   })
 
   it.each(['invalid_auth', 'token_revoked', 'token_expired', 'account_inactive'])(
-    'maps %s to NEEDS_REAUTH',
+    'maps %s to NEEDS_REAUTH and marks the connection',
     async code => {
-      const error = await run({ ok: false, error: code })
+      const h = await harness(slack, {
+        connection,
+        routes: service =>
+          service.on('POST', '/api/conversations.info', { ok: false, error: code }),
+      })
+      const error = await failure(() => h.run('slack.conversations.info', { channel: 'C404' }))
       expect(isBiscuitError(error, 'NEEDS_REAUTH')).toBe(true)
-      expect(error).toMatchObject({ details: { error: code } })
+      // `classify` gives the answer to the HTTP client of the runtime, so the runtime marks it.
+      expect((await h.biscuit.connections.get(h.caller, h.connection.id)).status).toBe(
+        'needs-reauth',
+      )
     },
   )
 
   it('maps ratelimited to RATE_LIMITED with the Retry-After wait', async () => {
-    const error = await run({ ok: false, error: 'ratelimited' }, { 'retry-after': '30' })
+    // 30 hours is longer than the longest wait of the client, so it does not try again.
+    const error = await run({ ok: false, error: 'ratelimited' }, { 'retry-after': '108000' })
     expect(isBiscuitError(error, 'RATE_LIMITED')).toBe(true)
-    expect(error).toMatchObject({ details: { error: 'ratelimited', retryAfterSeconds: 30 } })
     const details = (error as { details: { rateLimit: { remaining: number; resetAt: string } } })
       .details
     expect(details.rateLimit.remaining).toBe(0)
-    expect(Date.parse(details.rateLimit.resetAt)).toBeGreaterThan(Date.now())
+    expect(Date.parse(details.rateLimit.resetAt)).toBeGreaterThan(Date.now() + 100_000_000)
+  })
+
+  it('waits and sends a rate-limited call again', async () => {
+    let calls = 0
+    const h = await harness(slack, {
+      connection,
+      routes: service =>
+        service.on('POST', '/api/conversations.info', () => {
+          calls += 1
+          return calls === 1
+            ? reply({ ok: false, error: 'ratelimited' }, { headers: { 'retry-after': '1' } })
+            : reply({ ok: true, channel: { id: 'C1' } })
+        }),
+    })
+    await expect(h.run('slack.conversations.info', { channel: 'C1' })).resolves.toMatchObject({
+      channel: { id: 'C1' },
+    })
+    expect(calls).toBe(2)
+  })
+
+  it('classifies only the reauth codes and the rate-limit codes', () => {
+    const classify = (data: unknown, headers: Record<string, string> = {}) =>
+      slackClassify({ status: 200, headers: new Headers(headers), data })
+    expect(classify({ ok: false, error: 'token_expired' })).toEqual({ kind: 'needs-reauth' })
+    expect(classify({ ok: false, error: 'ratelimited' }, { 'retry-after': '7' })).toEqual({
+      kind: 'rate-limited',
+      retryAfterSeconds: 7,
+    })
+    expect(classify({ ok: false, error: 'ratelimited' })).toEqual({ kind: 'rate-limited' })
+    expect(classify({ ok: false, error: 'channel_not_found' })).toBeUndefined()
+    expect(classify({ ok: true })).toBeUndefined()
+    expect(classify('text')).toBeUndefined()
   })
 
   it('computes the reset time from the clock', () => {

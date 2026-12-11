@@ -260,6 +260,39 @@ describe('token rotation', () => {
     })
   })
 
+  it('refreshes and sends the call again when Slack answers token_expired', async () => {
+    let calls = 0
+    const h = await harness(connector, {
+      connection: { account: TEAM, kind: 'install', meta: { authIndex: 0 } },
+      // The stored expiry is in the future, so only the answer of Slack starts the refresh.
+      credentials: { ...expired, expiresAt: new Date(NOW.getTime() + 3_600_000).toISOString() },
+      now,
+      routes: service => {
+        service.on('POST', '/api/oauth.v2.access', {
+          ok: true,
+          access_token: FAKE_REFRESHED_TOKEN,
+          refresh_token: 'xoxe-1-next-refresh',
+          expires_in: 43_200,
+          token_type: 'bot',
+        })
+        service.on('POST', '/api/auth.test', () => {
+          calls += 1
+          return calls === 1 ? { ok: false, error: 'token_expired' } : authTest
+        })
+      },
+    })
+    await h.run('slack.auth.test', {})
+    const tokens = h.service.requests.map(request => request.headers.get('authorization'))
+    expect(h.service.requests.map(request => request.path)).toEqual([
+      '/api/auth.test',
+      '/api/oauth.v2.access',
+      '/api/auth.test',
+    ])
+    expect(tokens[0]).toBe(`Bearer ${FAKE_ACCESS_TOKEN}`)
+    expect(tokens[2]).toBe(`Bearer ${FAKE_REFRESHED_TOKEN}`)
+    expect((await h.biscuit.connections.get(h.caller, h.connection.id)).status).toBe('live')
+  })
+
   it('marks the connection needs-reauth when Slack refuses the refresh', async () => {
     const h = await rotating(service =>
       service.on('POST', '/api/oauth.v2.access', { ok: false, error: 'invalid_refresh_token' }),

@@ -1,4 +1,10 @@
-import type { ActionContext, HttpRequest, HttpResponse, Json } from '@biscuit-ts/core'
+import type {
+  ActionContext,
+  HttpRequest,
+  HttpResponse,
+  Json,
+  ResponseClass,
+} from '@biscuit-ts/core'
 import { BiscuitError } from '@biscuit-ts/core'
 import {
   isArray,
@@ -76,6 +82,35 @@ export function checkSlackResponse<T = unknown>(
     status: response.status,
     details,
   })
+}
+
+/**
+ * Classifies an `{ ok: false, error }` body for the HTTP client of the runtime.
+ * Slack sends such a body with HTTP 200, so the status alone tells the client nothing.
+ *
+ * - A code of `REAUTH_ERRORS` → `needs-reauth`. The client refreshes the token one time and
+ *   sends the request again. This is how `token_expired` gets a new token.
+ * - A code of `RATE_LIMIT_ERRORS` → `rate-limited`, with the `Retry-After` wait.
+ * - Each other answer → `undefined`. `checkSlackResponse` handles the other error codes.
+ */
+export function slackClassify(response: {
+  readonly status: number
+  readonly headers: Headers
+  readonly data: unknown
+}): ResponseClass | undefined {
+  const { data } = response
+  if (!isPlainObject(data) || data['ok'] !== false || !isString(data['error'])) return undefined
+  if (REAUTH_ERRORS.has(data['error'])) return { kind: 'needs-reauth' }
+  if (RATE_LIMIT_ERRORS.has(data['error'])) {
+    const seconds = Number(response.headers.get('retry-after'))
+    return {
+      kind: 'rate-limited',
+      ...(response.headers.has('retry-after') && Number.isFinite(seconds) && seconds >= 0
+        ? { retryAfterSeconds: seconds }
+        : {}),
+    }
+  }
+  return undefined
 }
 
 /**

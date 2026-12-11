@@ -3,6 +3,7 @@ import { defineConnector } from '@biscuit-ts/core'
 import { skippedMethods } from './.generated/skipped.js'
 import { adminActions, standardActions } from './actions.js'
 import { slackAuth, type SlackAuthOptions } from './auth.js'
+import { slackClassify } from './call.js'
 import { API_ORIGIN } from './endpoints.js'
 import { references } from './references.js'
 import { types } from './records.js'
@@ -56,6 +57,7 @@ export function createSlack(options: SlackOptions = {}): Connector {
     sync: slackSync({ now }),
     references,
     rateLimit: response => slackRateLimit(response, now),
+    classify: slackClassify,
     skipped,
   })
 }
@@ -72,7 +74,7 @@ export const slackAdmin: Connector = createSlack({ admin: true })
 export { slackAction } from './actions.js'
 export { slackAuth } from './auth.js'
 export type { SlackAuthOptions } from './auth.js'
-export { checkSlackResponse, serializeArguments, slackCall } from './call.js'
+export { checkSlackResponse, serializeArguments, slackCall, slackClassify } from './call.js'
 export {
   DEFAULT_BOT_SCOPES,
   DEFAULT_USER_SCOPES,

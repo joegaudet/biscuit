@@ -34,6 +34,7 @@ This package was built with no Slack app and no access to Slack. See
 | `OVERRIDES`            | The reviewed actions: title, description, risk, pagination.                 |
 | `slackCall`            | Calls one method from server code and checks the `ok` flag.                 |
 | `checkSlackResponse`   | Turns `{ ok: false, error }` into a `BiscuitError`.                         |
+| `slackClassify`        | The `classify` function: names a reauth code and a rate-limit code.         |
 | `messageRecord`, …     | The mapping functions. See [The mirror](#the-mirror).                       |
 | `slackSignature`       | The signature of a request, for tests of a host app.                        |
 | `EVENT_SUBSCRIPTIONS`  | The event types that the Slack app must subscribe to.                       |
@@ -139,8 +140,18 @@ Slack answers HTTP 200 for a failed call, with `{ ok: false, error }`. Each acti
 | `ratelimited`                                                        | `RATE_LIMITED` |
 | Each other code                                                      | `UPSTREAM`     |
 
-`error.details.error` is the Slack code. `details.needed` and `details.provided` are there for
-`missing_scope`. A `RATE_LIMITED` error has `details.rateLimit.resetAt` from `Retry-After`.
+The connector has a `classify` function, `slackClassify`. The HTTP client of core calls it
+for each answer. It names the first two rows of the table:
+
+- For a reauth code, the client refreshes the token one time and sends the call again. This
+  is how `token_expired` gets a new token. If the call fails again, the client throws
+  `NEEDS_REAUTH` and the runtime sets the connection to `needs-reauth`.
+- For `ratelimited`, the client waits `Retry-After` and sends the call again. When the limit
+  stays, it throws `RATE_LIMITED` with `details.rateLimit.resetAt`.
+
+These two errors come from core, so they do not have `details.error`. `checkSlackResponse`
+handles each other code. There, `error.details.error` is the Slack code. `details.needed` and
+`details.provided` are there for `missing_scope`.
 An HTTP 429 is handled by the HTTP client of core: it waits `Retry-After` and tries again.
 
 ### Risk
