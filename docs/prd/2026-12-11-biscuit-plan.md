@@ -18,7 +18,7 @@ keeps a linked, searchable copy of the data. An Ember app gets typed records, li
 - **Name.** A biscuit is a small wafer that aligns and joins two boards. Repo: `joegaudet/biscuit`
   (new, public, MIT). npm scope: `@biscuit-ts/*`. Site: https://ember-workbench.dev/biscuit/.
 - **Method.** The family method: pnpm monorepo, v2 addons, strict TypeScript and Glint, `.gts`, a
-  harness class for each component, a Kolay guide with tested examples, a marketing site that
+  harness class for each component, a hand-written Ember guide with tested examples, a marketing site that
   follows `BRAND.md`, Changesets, and tag-triggered OIDC releases. Subagents build it unattended on
   one stacked PR.
 
@@ -105,7 +105,7 @@ runs the backfill, the polling and the link pass. The guide gives a recipe for V
 | Package | Job |
 | --- | --- |
 | `@biscuit-ts/core` | The connector SDK: `defineConnector`, `defineAction`, shared types, policy hooks, risk labels. |
-| `@biscuit-ts/codegen` | Reads OpenAPI or GraphQL and writes the base of a connector. Uses the Millwork codegen intermediate form. |
+| `@biscuit-ts/codegen` | Reads OpenAPI or GraphQL and writes the base of a connector. Has its own schema readers (see DEV-2). |
 | `@biscuit-ts/server` | The web process: OAuth, webhooks, API and adapters for Express, Fastify and Hono. |
 | `@biscuit-ts/worker` | The worker process: backfill, polling, webhook queue, link pass. |
 | `@biscuit-ts/store` | Postgres: mirror tables, link tables, search, the encrypted token store, migrations. |
@@ -116,7 +116,7 @@ runs the backfill, the polling and the link pass. The guide gives a recipe for V
 | `@biscuit-ts/ember` | v2 addon: reactive resources, the connect flow, the sync status panel, the approval card. |
 | `@biscuit-ts/millwork` | Optional: Millwork schemas and codecs, so mirrored data becomes WarpDrive records. |
 | `@biscuit-ts/marquetry` | Catalog entries: a card for each shared type. |
-| `@biscuit-ts/dovetail` | Live change notices through Dovetail. |
+| `@biscuit-ts/dovetail` | Live updates: publishes mirror records to Dovetail rooms (see DEV-4). |
 | `@biscuit-ts/test-support` | Harness classes, recorded fixtures, a fake server for each connector, the conformance suite. |
 | `biscuit-rails`, `biscuit-django` | Thin clients that call the Biscuit server. |
 
@@ -137,7 +137,8 @@ needs re-auth, removed. The sync status panel reads it.
 
 - **Types.** Each service keeps its native types. The shared types (person, message, thread, work
   item, repo) map onto them. An agent can ask for either.
-- **Mirror.** One table set for each connector, plus `shared_*` views over them. Webhooks keep it
+- **Mirror.** One `records` table: the native record as `jsonb`, plus a `shared` projection (see
+  DEV-1). Webhooks keep it
   current where the service has them. Polling is the fallback. A backfill runs when a connection
   starts.
 - **Links.** The link pass finds the URLs and IDs of other records in the text of a record and
@@ -146,7 +147,8 @@ needs re-auth, removed. The sync status panel reads it.
   services, with full-text and semantic search. No SQL tool.
 - **In Ember.** Plain typed objects from reactive resources in `@biscuit-ts/ember`. WarpDrive
   records through `@biscuit-ts/millwork` for an app that wants the store.
-- **Live.** The worker sends a change notice through Dovetail. Open tabs update their records.
+- **Live.** The worker publishes each changed record to a Dovetail room. Open tabs update their
+  records (see DEV-4).
 
 ### Policy belongs to the host app
 
@@ -270,7 +272,7 @@ Phase 0 is spikes. Each later phase ends with green CI on the stacked PR.
 **Phase 5: other stacks, demo and release**
 - WI-29 `biscuit-rails` and `biscuit-django`.
 - WI-30 The flagship demo: a Marquetry agent across GitHub and Slack, with a fallback in the page.
-- WI-31 Guide (Kolay, tested examples), connector SDK docs, hosting recipes.
+- WI-31 Guide (hand-written Ember app, tested examples; see DEV-3), connector SDK docs, hosting recipes.
 - WI-32 Marketing site per `BRAND.md`, gem, footer kit, an entry in `workbench-sites.js` and
   `family.json`.
 - WI-33 0.x preview release with Changesets and OIDC.
@@ -381,6 +383,46 @@ Phase 0 is spikes. Each later phase ends with green CI on the stacked PR.
 | – | Are automation rules in the first version? | Assumed no. | Assumption (OQ-1) |
 | – | What are the Dovetail and Kiln APIs? | Not known. | No documents in the knowledge base |
 
+## Build record
+
+The build changed these points of the plan. Each entry gives the reason.
+
+- DEV-1 **One `records` table, not a table set for each connector.** GitHub alone has more than a
+  thousand operations and many native types. One table with `jsonb` and a `shared` projection
+  keeps migrations stable when a connector changes. The query tools hide the layout.
+- DEV-2 **Codegen has its own readers.** The published `@millwork-ts/codegen` (1.1.1) loses too
+  much of a schema for actions. `@biscuit-ts/codegen` reads OpenAPI and GraphQL itself.
+- DEV-3 **The guide is a hand-written Ember app.** The family template (Switchyard) does not use
+  Kolay. The guide follows the real template.
+- DEV-4 **Dovetail carries records, not notices.** Dovetail 2 has a JSON:API store feed for each
+  room and no generic notice. `@biscuit-ts/dovetail` publishes and removes mirror records.
+- DEV-5 **Kiln is a read-only view over GitHub.** Kiln has no data API. The connector holds GitHub
+  credentials and reads stacks and `links.json`. It has 5 read actions.
+- DEV-6 **Lumberyard is read-only for machines.** Its writes go over Dovetail and need a browser
+  session. The connector has 4 read actions.
+- DEV-7 **Benchdog has no API keys.** The host app decides how the connector authenticates.
+- DEV-8 **Slack and Notion have no complete OpenAPI document.** Their schemas come from the types
+  of the official SDKs.
+- DEV-9 **Defaults fail closed.** With no policy, Biscuit refuses each write in each mode, and
+  refuses each query in production. NFR-4 now says "is refused with an error".
+- DEV-10 **Slack ships as two connectors.** `slack` has 208 actions. `slackAdmin` has the 314
+  admin and Enterprise Grid actions.
+- DEV-11 **Nothing ran against a live service.** The build had no credentials. Each connector
+  lists its unverified facts in its README. All tests use fake services.
+- DEV-12 **No hosted demo.** The demo is an in-page simulation: fake GitHub and Slack, a scripted
+  agent, and the real Biscuit runtime, tools and components.
+
+More open questions from the build:
+
+- OQ-7 The gem name `biscuit-rails` is taken on RubyGems. `biscuit-ts-rails` is free.
+  `biscuit-django` is free on PyPI.
+- OQ-8 The name collides with the Biscuit authorization-token project. Keep it?
+- OQ-9 Is "create an issue" a `public` action or a `write` action?
+- OQ-10 Some GitHub runner-token actions return secrets. Remove them from the default tool set?
+- OQ-11 Per-connection webhook secrets, binary HTTP bodies and a connector that borrows the
+  connection of another connector are not in the contract yet.
+
 ## Changelog
 
 - 2026-12-11 · Drafted from the 30-question intake.
+- 2026-12-11 · Added the build record (DEV-1 to DEV-12) and OQ-7 to OQ-11.

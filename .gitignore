@@ -10,3 +10,4 @@ declarations/
 tmp/
 docs/site/guide/
 _site/
+*.bundle
