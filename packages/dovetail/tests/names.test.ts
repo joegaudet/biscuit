@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
-import type { Caller, Visibility } from '@biscuit-ts/core'
+import type { Caller, SharedRecord, Visibility } from '@biscuit-ts/core'
 import { harness } from '@biscuit-ts/test-support'
 import { describe, expect, it } from 'vitest'
-import { authorizeRoom, visibilityCovers } from '../src/index.js'
+import { authorizeRoom, sharedResource, visibilityCovers } from '../src/index.js'
 import {
   attributeName,
   dasherize,
@@ -11,6 +11,8 @@ import {
   parseSharedResourceId,
   resourceType,
   roomName,
+  SHARED_OPTIONAL_FIELDS,
+  SHARED_REQUIRED_FIELDS,
   SHARED_RESOURCE_TYPES,
   sharedResourceId,
   sharedResourceType,
@@ -182,10 +184,12 @@ describe('authorizeRoom', () => {
   })
 
   it('refuses with no policy, but in development mode', async () => {
-    const production = await harness(tracker, { connection: { kind: 'install' } })
+    // `policy: null`: the runtime has no policy. The harness sets `allowAll()` by default.
+    const production = await harness(tracker, { connection: { kind: 'install' }, policy: null })
     expect(await authorizeRoom<User>(production.biscuit, { caller })(ada, room, 'join')).toBe(false)
     const development = await harness(tracker, {
       connection: { kind: 'install' },
+      policy: null,
       mode: 'development',
     })
     expect(await authorizeRoom<User>(development.biscuit, { caller })(ada, room, 'join')).toBe(true)
@@ -199,7 +203,7 @@ describe('authorizeRoom', () => {
   })
 
   it('gives the other rooms to the host app', async () => {
-    const h = await harness(tracker, { connection: { kind: 'install' } })
+    const h = await harness(tracker, { connection: { kind: 'install' }, policy: null })
     const authorize = authorizeRoom<User>(h.biscuit, {
       caller,
       otherRooms: (_user, name, action) => name === 'notes:1' && action === 'join',
@@ -214,5 +218,77 @@ describe('authorizeRoom', () => {
     expect(visibilityCovers({}, parts, [])).toBe(true)
     expect(visibilityCovers({ connections: ['a', 'b'] }, parts, ['a'])).toBe(true)
     expect(visibilityCovers({ connections: ['a'] }, parts, ['a', 'b'])).toBe(false)
+  })
+})
+
+describe('the shared resource and absent fields', () => {
+  it('lists each field of each shared type one time', () => {
+    for (const type of ['person', 'message', 'thread', 'work-item', 'repo'] as const) {
+      const all = [...SHARED_REQUIRED_FIELDS[type], ...SHARED_OPTIONAL_FIELDS[type]]
+      expect(new Set(all).size, type).toBe(all.length)
+      expect(SHARED_RESOURCE_TYPES).toContain(sharedResourceType(type))
+    }
+    // The lists follow the shared types of `@biscuit-ts/core`. This object fails to compile
+    // when a type gets a field that no list has.
+    const fields: { [T in SharedRecord as T['type']]: Record<Exclude<keyof T, 'type'>, true> } = {
+      person: { name: true, handle: true, email: true, avatarUrl: true, bot: true },
+      message: { body: true, author: true, thread: true, sentAt: true },
+      thread: { title: true, container: true, author: true, startedAt: true, resolved: true },
+      'work-item': {
+        title: true,
+        body: true,
+        key: true,
+        state: true,
+        stateLabel: true,
+        kind: true,
+        author: true,
+        assignees: true,
+        repo: true,
+        labels: true,
+        createdAt: true,
+        closedAt: true,
+      },
+      repo: { name: true, fullName: true, description: true, private: true, defaultBranch: true },
+    }
+    for (const [type, names] of Object.entries(fields)) {
+      const listed = [
+        ...SHARED_REQUIRED_FIELDS[type as keyof typeof fields],
+        ...SHARED_OPTIONAL_FIELDS[type as keyof typeof fields],
+      ]
+      expect(listed.sort(), type).toEqual(Object.keys(names).sort())
+    }
+  })
+
+  it('sends null for a field that a record lost, and keeps the other attributes', () => {
+    const base = { connector: 'chat', type: 'user', id: 'u1', data: {} }
+    const before = sharedResource({
+      ...base,
+      shared: { type: 'person', name: 'Ada', email: 'ada@example.test', bot: false },
+    })
+    expect(before?.attributes).toEqual({
+      name: 'Ada',
+      email: 'ada@example.test',
+      bot: false,
+      handle: null,
+      avatarUrl: null,
+      connector: 'chat',
+      nativeType: 'user',
+      nativeId: 'u1',
+    })
+    // The email goes away in the service: the next push clears it.
+    const after = sharedResource({ ...base, shared: { type: 'person', name: 'Ada' } })
+    expect(after?.attributes).toMatchObject({ name: 'Ada', email: null, bot: null })
+  })
+
+  it('does not replace the title of the record with null', () => {
+    const thread = sharedResource({
+      connector: 'chat',
+      type: 'thread',
+      id: 't1',
+      data: {},
+      title: 'The record title',
+      shared: { type: 'thread' },
+    })
+    expect(thread?.attributes).toMatchObject({ title: 'The record title', resolved: null })
   })
 })

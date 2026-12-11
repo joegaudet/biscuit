@@ -29,6 +29,41 @@ export interface RecordName {
 const SHARED_TYPES = ['person', 'message', 'thread', 'work-item', 'repo'] as const
 export type SharedTypeName = (typeof SHARED_TYPES)[number]
 
+/**
+ * The optional fields of each shared type, by name. The default shared resource of `liveMirror`
+ * sends `null` for each one that a record does not have. A client that merges a pushed resource
+ * (WarpDrive) then clears the field, and does not keep a stale value.
+ *
+ * Keep it equal to the shared types of `@biscuit-ts/core` (`Person`, `Message`, `Thread`,
+ * `WorkItem`, `Repo`). A required field is not in the list: it is always sent.
+ */
+export const SHARED_OPTIONAL_FIELDS: Readonly<Record<SharedTypeName, readonly string[]>> = {
+  person: ['handle', 'email', 'avatarUrl', 'bot'],
+  message: ['author', 'thread', 'sentAt'],
+  thread: ['title', 'container', 'author', 'startedAt', 'resolved'],
+  'work-item': [
+    'body',
+    'key',
+    'stateLabel',
+    'author',
+    'assignees',
+    'repo',
+    'labels',
+    'createdAt',
+    'closedAt',
+  ],
+  repo: ['fullName', 'description', 'private', 'defaultBranch'],
+}
+
+/** The fields of each shared type that each record has. */
+export const SHARED_REQUIRED_FIELDS: Readonly<Record<SharedTypeName, readonly string[]>> = {
+  person: ['name'],
+  message: ['body'],
+  thread: [],
+  'work-item': ['title', 'state', 'kind'],
+  repo: ['name'],
+}
+
 function encodePart(part: string): string {
   // `encodeURIComponent` keeps these, and the room name uses `/` and `:` as separators only.
   return encodeURIComponent(part).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16)}`)

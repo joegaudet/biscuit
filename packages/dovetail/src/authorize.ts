@@ -1,5 +1,6 @@
 // The `authorize` hook of a Dovetail server, for the rooms of Biscuit.
 import { isArray, isPlainObject, isString } from '@sindresorhus/is'
+import { isBiscuitError } from '@biscuit-ts/core'
 import type { Biscuit, Caller, Policy, Visibility } from '@biscuit-ts/core'
 import { isBiscuitRoom, parseRoomName, type RoomParts } from './names.js'
 
@@ -13,8 +14,9 @@ export interface AuthorizeRoomOptions<U> {
    */
   readonly caller: (user: U) => Caller | undefined | Promise<Caller | undefined>
   /**
-   * The policy of the host app: the same object that `createBiscuit` got. Its `filterQuery`
-   * decides who can join. With no policy, a join is refused, but in development mode.
+   * Optional: a policy to ask in place of the runtime. Without it, the hook calls
+   * `biscuit.visibility`, so the policy of `createBiscuit` decides who can join: the same
+   * decision as a query. With no policy at all, a join is refused, but in development mode.
    */
   readonly policy?: Pick<Policy, 'filterQuery'>
   /** Decides the rooms that are not Biscuit rooms. Default: refuse. */
@@ -53,11 +55,12 @@ export function visibilityCovers(
  *
  * - A client can never `write` to a Biscuit room. Only the server publishes there.
  * - A `join` needs a user, a caller of the tenant of the room, and a `filterQuery` answer
- *   that shows the connector and the scope of the room.
+ *   that shows the connector and the scope of the room. The answer comes from
+ *   `biscuit.visibility`, or from the `policy` option when it is set.
  * - Each doubt and each error is a refusal.
  */
 export function authorizeRoom<U = { id: string }>(
-  biscuit: Pick<Biscuit, 'mode' | 'store' | 'connectors'>,
+  biscuit: Pick<Biscuit, 'mode' | 'store' | 'connectors'> & Partial<Pick<Biscuit, 'visibility'>>,
   options: AuthorizeRoomOptions<U>,
 ): (user: U | null, room: string, action: RoomAction) => Promise<boolean> {
   return async (user, room, action) => {
@@ -73,8 +76,22 @@ export function authorizeRoom<U = { id: string }>(
       if (!caller || !isString(caller.tenant) || caller.tenant.trim() === '') return false
       if (caller.tenant !== parts.tenant) return false
 
-      if (!options.policy) return biscuit.mode === 'development'
-      const visibility = await options.policy.filterQuery({ connectors: [parts.connector] }, caller)
+      const query = { connectors: [parts.connector] }
+      let visibility: Visibility | 'refuse'
+      if (options.policy) {
+        visibility = await options.policy.filterQuery(query, caller)
+      } else if (biscuit.visibility) {
+        try {
+          visibility = await biscuit.visibility(query, caller)
+        } catch (error) {
+          // A refusal of the policy, or no policy: a plain "no", not a fault to report.
+          if (isBiscuitError(error, 'REFUSED') || isBiscuitError(error, 'NO_POLICY')) return false
+          throw error
+        }
+      } else {
+        // A runtime object with no `visibility` (an older one, or a partial fake).
+        return biscuit.mode === 'development'
+      }
       if (visibility === 'refuse' || !isPlainObject(visibility)) return false
       const connections =
         visibility.connections === undefined

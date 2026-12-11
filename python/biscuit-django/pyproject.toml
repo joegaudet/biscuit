@@ -1,0 +1,56 @@
+[project]
+name = "biscuit-django"
+version = "0.0.0"
+description = "A thin Django client of the Biscuit server: actions, queries, approvals and connections."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Joe Gaudet", email = "joe@joegaudet.com" }]
+requires-python = ">=3.11"
+# The client uses urllib, hmac and json of Python. Django gives the settings and the request.
+dependencies = ["django>=4.2"]
+classifiers = ["Framework :: Django", "Typing :: Typed"]
+
+[project.urls]
+Homepage = "https://ember-workbench.dev/biscuit/"
+Source = "https://github.com/joegaudet/biscuit/tree/main/python/biscuit-django"
+Issues = "https://github.com/joegaudet/biscuit/issues"
+Changelog = "https://github.com/joegaudet/biscuit/blob/main/python/biscuit-django/CHANGELOG.md"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/biscuit_django"]
+
+[dependency-groups]
+dev = [
+  "django-stubs>=5.1",
+  "jsonschema>=4.23",
+  "mypy>=1.15",
+  "pytest>=8.3",
+  "pytest-django>=4.9",
+  "ruff>=0.11",
+  "types-jsonschema>=4.23",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+plugins = ["mypy_django_plugin.main"]
+
+[tool.django-stubs]
+django_settings_module = "tests.settings"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+DJANGO_SETTINGS_MODULE = "tests.settings"

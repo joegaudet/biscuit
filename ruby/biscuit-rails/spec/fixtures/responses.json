@@ -1,0 +1,556 @@
+{
+  "about": "Synthetic answers of the Biscuit server. No answer is recorded from a real server. Each one is built by hand from the schemas of packages/server/openapi.json and the problem table of packages/server/README.md. The contract test validates each one against the OpenAPI document. The Ruby gem and the Python package hold the same file.",
+  "responses": {
+    "health": {
+      "200": {
+        "status": "ok"
+      }
+    },
+    "openapi": {
+      "200": {
+        "openapi": "3.1.0",
+        "info": {
+          "title": "Biscuit server",
+          "version": "0.0.0"
+        },
+        "paths": {}
+      }
+    },
+    "listConnectors": {
+      "200": {
+        "connectors": [
+          {
+            "id": "github",
+            "name": "GitHub",
+            "description": "Issues, pull requests and repositories.",
+            "auth": [
+              {
+                "index": 0,
+                "type": "oauth2",
+                "kind": "user",
+                "label": "OAuth app",
+                "flow": "redirect"
+              },
+              {
+                "index": 1,
+                "type": "token",
+                "kind": "user",
+                "flow": "token"
+              }
+            ],
+            "actions": 2,
+            "risks": {
+              "read": 1,
+              "write": 1,
+              "destructive": 0,
+              "public": 0
+            },
+            "types": 3,
+            "connections": 1,
+            "webhooks": true,
+            "webhookUrl": "https://app.example.com/biscuit/webhooks/github",
+            "callbackUrl": "https://app.example.com/biscuit/connections/github/callback"
+          }
+        ]
+      }
+    },
+    "listActions": {
+      "200": {
+        "actions": [
+          {
+            "name": "github.issues.create",
+            "connector": "github",
+            "title": "Create an issue",
+            "description": "Creates an issue in a repository.",
+            "risk": "write",
+            "input": {
+              "type": "object",
+              "required": [
+                "repo",
+                "title"
+              ],
+              "properties": {
+                "repo": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            },
+            "output": {
+              "type": "object"
+            },
+            "identities": [
+              "user",
+              "install"
+            ],
+            "scopes": [
+              "repo"
+            ],
+            "generated": true,
+            "operation": "issues/create"
+          },
+          {
+            "name": "github.issues.list",
+            "connector": "github",
+            "title": "List issues",
+            "description": "Lists the issues of a repository.",
+            "risk": "read",
+            "input": {
+              "type": "object"
+            }
+          }
+        ],
+        "total": 2
+      }
+    },
+    "getAction": {
+      "200": {
+        "action": {
+          "name": "github.issues.create",
+          "connector": "github",
+          "title": "Create an issue",
+          "description": "Creates an issue in a repository.",
+          "risk": "write",
+          "input": {
+            "type": "object",
+            "required": [
+              "repo",
+              "title"
+            ],
+            "properties": {
+              "repo": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "output": {
+            "type": "object"
+          },
+          "identities": [
+            "user",
+            "install"
+          ],
+          "scopes": [
+            "repo"
+          ],
+          "generated": true,
+          "operation": "issues/create"
+        }
+      }
+    },
+    "runAction": {
+      "200": {
+        "status": "done",
+        "output": {
+          "number": 12
+        },
+        "rateLimit": {
+          "limit": 5000,
+          "remaining": 4999,
+          "resetAt": "2026-12-11T10:00:00.000Z"
+        }
+      },
+      "202": {
+        "status": "pending",
+        "approval": {
+          "id": "apr_1",
+          "tenant": "acme",
+          "action": "github.issues.create",
+          "input": {
+            "repo": "a/b",
+            "title": "Bug"
+          },
+          "connectionId": "con_1",
+          "caller": {
+            "tenant": "acme",
+            "userId": "42"
+          },
+          "risk": "write",
+          "reason": "A write needs a person.",
+          "state": "pending",
+          "createdAt": "2026-12-11T10:00:00.000Z"
+        }
+      }
+    },
+    "query": {
+      "200": {
+        "records": [
+          {
+            "connector": "github",
+            "type": "issue",
+            "id": "a/b#12",
+            "data": {
+              "number": 12,
+              "title": "Bug"
+            },
+            "url": "https://github.example/a/b/issues/12",
+            "title": "Bug",
+            "updatedAt": "2026-12-11T10:00:00.000Z",
+            "shared": {
+              "type": "work-item"
+            },
+            "tenant": "acme",
+            "connectionId": "con_1",
+            "syncedAt": "2026-12-11T10:00:00.000Z"
+          }
+        ],
+        "cursor": "next-1"
+      }
+    },
+    "getRecord": {
+      "200": {
+        "record": {
+          "connector": "github",
+          "type": "issue",
+          "id": "a/b#12",
+          "data": {
+            "number": 12,
+            "title": "Bug"
+          },
+          "url": "https://github.example/a/b/issues/12",
+          "title": "Bug",
+          "updatedAt": "2026-12-11T10:00:00.000Z",
+          "shared": {
+            "type": "work-item"
+          },
+          "tenant": "acme",
+          "connectionId": "con_1",
+          "syncedAt": "2026-12-11T10:00:00.000Z"
+        }
+      }
+    },
+    "getRecordLinks": {
+      "200": {
+        "links": [
+          {
+            "from": {
+              "connector": "github",
+              "type": "issue",
+              "id": "a/b#12"
+            },
+            "to": {
+              "connector": "linear",
+              "type": "issue",
+              "id": "LIN-7"
+            },
+            "relation": "mentions",
+            "source": "text"
+          }
+        ]
+      }
+    },
+    "listApprovals": {
+      "200": {
+        "approvals": [
+          {
+            "id": "apr_1",
+            "tenant": "acme",
+            "action": "github.issues.create",
+            "input": {
+              "repo": "a/b",
+              "title": "Bug"
+            },
+            "connectionId": "con_1",
+            "caller": {
+              "tenant": "acme",
+              "userId": "42"
+            },
+            "risk": "write",
+            "reason": "A write needs a person.",
+            "state": "pending",
+            "createdAt": "2026-12-11T10:00:00.000Z"
+          }
+        ]
+      }
+    },
+    "getApproval": {
+      "200": {
+        "approval": {
+          "id": "apr_1",
+          "tenant": "acme",
+          "action": "github.issues.create",
+          "input": {
+            "repo": "a/b",
+            "title": "Bug"
+          },
+          "connectionId": "con_1",
+          "caller": {
+            "tenant": "acme",
+            "userId": "42"
+          },
+          "risk": "write",
+          "reason": "A write needs a person.",
+          "state": "pending",
+          "createdAt": "2026-12-11T10:00:00.000Z"
+        }
+      }
+    },
+    "approveApproval": {
+      "200": {
+        "approval": {
+          "id": "apr_1",
+          "tenant": "acme",
+          "action": "github.issues.create",
+          "input": {
+            "repo": "a/b",
+            "title": "Bug"
+          },
+          "connectionId": "con_1",
+          "caller": {
+            "tenant": "acme",
+            "userId": "42"
+          },
+          "risk": "write",
+          "reason": "A write needs a person.",
+          "state": "approved",
+          "createdAt": "2026-12-11T10:00:00.000Z",
+          "decidedAt": "2026-12-11T10:00:00.000Z",
+          "decidedBy": "7",
+          "result": {
+            "number": 12
+          }
+        }
+      }
+    },
+    "rejectApproval": {
+      "200": {
+        "approval": {
+          "id": "apr_1",
+          "tenant": "acme",
+          "action": "github.issues.create",
+          "input": {
+            "repo": "a/b",
+            "title": "Bug"
+          },
+          "connectionId": "con_1",
+          "caller": {
+            "tenant": "acme",
+            "userId": "42"
+          },
+          "risk": "write",
+          "reason": "Not now.",
+          "state": "rejected",
+          "createdAt": "2026-12-11T10:00:00.000Z",
+          "decidedAt": "2026-12-11T10:00:00.000Z",
+          "decidedBy": "7"
+        }
+      }
+    },
+    "listConnections": {
+      "200": {
+        "connections": [
+          {
+            "id": "con_1",
+            "tenant": "acme",
+            "connector": "github",
+            "kind": "user",
+            "userId": "42",
+            "account": "octocat",
+            "accountLabel": "The Octocat",
+            "status": "live",
+            "scopes": [
+              "repo"
+            ],
+            "meta": {},
+            "createdAt": "2026-12-11T10:00:00.000Z",
+            "updatedAt": "2026-12-11T10:00:00.000Z"
+          }
+        ]
+      }
+    },
+    "getConnection": {
+      "200": {
+        "connection": {
+          "id": "con_1",
+          "tenant": "acme",
+          "connector": "github",
+          "kind": "user",
+          "userId": "42",
+          "account": "octocat",
+          "accountLabel": "The Octocat",
+          "status": "live",
+          "scopes": [
+            "repo"
+          ],
+          "meta": {},
+          "createdAt": "2026-12-11T10:00:00.000Z",
+          "updatedAt": "2026-12-11T10:00:00.000Z"
+        },
+        "sync": [
+          {
+            "connectionId": "con_1",
+            "resource": "issues",
+            "phase": "poll",
+            "lastRunAt": "2026-12-11T10:00:00.000Z",
+            "nextRunAt": "2026-12-11T10:00:00.000Z",
+            "records": 40
+          }
+        ]
+      }
+    },
+    "removeConnection": {
+      "204": null
+    },
+    "startConnection": {
+      "200": {
+        "url": "https://github.example/login/oauth/authorize?state=abc"
+      }
+    },
+    "createConnectionWithToken": {
+      "201": {
+        "connection": {
+          "id": "con_2",
+          "tenant": "acme",
+          "connector": "github",
+          "kind": "user",
+          "userId": "42",
+          "account": "token-user",
+          "accountLabel": "The Octocat",
+          "status": "live",
+          "scopes": [
+            "repo"
+          ],
+          "meta": {},
+          "createdAt": "2026-12-11T10:00:00.000Z",
+          "updatedAt": "2026-12-11T10:00:00.000Z"
+        }
+      }
+    }
+  },
+  "problems": {
+    "NOT_FOUND": {
+      "type": "https://ember-workbench.dev/biscuit/problems/not-found",
+      "title": "Not found",
+      "status": 404,
+      "code": "NOT_FOUND",
+      "detail": "No such action: github.issues.nope."
+    },
+    "INVALID_INPUT": {
+      "type": "https://ember-workbench.dev/biscuit/problems/invalid-input",
+      "title": "Invalid input",
+      "status": 400,
+      "code": "INVALID_INPUT",
+      "detail": "github.issues.create: invalid input at /title.",
+      "errors": [
+        {
+          "path": "/title",
+          "message": "Required."
+        }
+      ]
+    },
+    "REFUSED": {
+      "type": "https://ember-workbench.dev/biscuit/problems/refused",
+      "title": "Refused",
+      "status": 403,
+      "code": "REFUSED",
+      "detail": "The policy refused github.issues.create."
+    },
+    "NO_POLICY": {
+      "type": "https://ember-workbench.dev/biscuit/problems/no-policy",
+      "title": "No policy",
+      "status": 403,
+      "code": "NO_POLICY",
+      "detail": "A write needs a policy."
+    },
+    "NO_CONNECTION": {
+      "type": "https://ember-workbench.dev/biscuit/problems/no-connection",
+      "title": "No connection",
+      "status": 409,
+      "code": "NO_CONNECTION",
+      "detail": "The tenant has no github connection."
+    },
+    "NEEDS_REAUTH": {
+      "type": "https://ember-workbench.dev/biscuit/problems/needs-reauth",
+      "title": "The connection needs a new grant",
+      "status": 409,
+      "code": "NEEDS_REAUTH",
+      "detail": "Connect github again."
+    },
+    "RATE_LIMITED": {
+      "type": "https://ember-workbench.dev/biscuit/problems/rate-limited",
+      "title": "Rate limited",
+      "status": 429,
+      "code": "RATE_LIMITED",
+      "detail": "github: the rate limit is used up.",
+      "rateLimit": {
+        "limit": 5000,
+        "remaining": 0,
+        "resetAt": "2026-12-11T10:00:00.000Z"
+      }
+    },
+    "WEBHOOK_SIGNATURE": {
+      "type": "https://ember-workbench.dev/biscuit/problems/webhook-signature",
+      "title": "Invalid signature",
+      "status": 401,
+      "code": "WEBHOOK_SIGNATURE"
+    },
+    "UPSTREAM": {
+      "type": "https://ember-workbench.dev/biscuit/problems/upstream",
+      "title": "The service failed",
+      "status": 502,
+      "code": "UPSTREAM",
+      "detail": "github answered 503.",
+      "upstreamStatus": 503
+    },
+    "CONFIG": {
+      "type": "https://ember-workbench.dev/biscuit/problems/config",
+      "title": "Server error",
+      "status": 500,
+      "code": "CONFIG"
+    },
+    "UNAUTHENTICATED": {
+      "type": "https://ember-workbench.dev/biscuit/problems/unauthenticated",
+      "title": "Not authenticated",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    "FORBIDDEN": {
+      "type": "https://ember-workbench.dev/biscuit/problems/forbidden",
+      "title": "Forbidden",
+      "status": 403,
+      "code": "FORBIDDEN",
+      "detail": "This caller cannot approve."
+    },
+    "CSRF": {
+      "type": "https://ember-workbench.dev/biscuit/problems/csrf",
+      "title": "Origin not allowed",
+      "status": 403,
+      "code": "CSRF"
+    },
+    "SESSION_MISMATCH": {
+      "type": "https://ember-workbench.dev/biscuit/problems/session-mismatch",
+      "title": "Wrong browser session",
+      "status": 403,
+      "code": "SESSION_MISMATCH"
+    },
+    "METHOD_NOT_ALLOWED": {
+      "type": "https://ember-workbench.dev/biscuit/problems/method-not-allowed",
+      "title": "Method not allowed",
+      "status": 405,
+      "code": "METHOD_NOT_ALLOWED"
+    },
+    "UNSUPPORTED_MEDIA_TYPE": {
+      "type": "https://ember-workbench.dev/biscuit/problems/unsupported-media-type",
+      "title": "Unsupported media type",
+      "status": 415,
+      "code": "UNSUPPORTED_MEDIA_TYPE"
+    },
+    "PAYLOAD_TOO_LARGE": {
+      "type": "https://ember-workbench.dev/biscuit/problems/payload-too-large",
+      "title": "Payload too large",
+      "status": 413,
+      "code": "PAYLOAD_TOO_LARGE"
+    },
+    "INTERNAL": {
+      "type": "https://ember-workbench.dev/biscuit/problems/internal",
+      "title": "Server error",
+      "status": 500,
+      "code": "INTERNAL"
+    }
+  }
+}

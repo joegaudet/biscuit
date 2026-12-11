@@ -5,6 +5,7 @@ import {
   attributeName,
   resourceId,
   resourceType,
+  SHARED_OPTIONAL_FIELDS,
   sharedResourceId,
   sharedResourceType,
 } from './names.js'
@@ -61,16 +62,22 @@ export function nativeResource(record: MirrorFields): JsonApiResource {
 /**
  * The shared resource of a record, or `undefined` when it has no shared type. The attributes
  * are the fields of the shared record, then `url`, `title`, `updatedAt`, and `connector`,
- * `nativeType` and `nativeId`, which point at the native resource.
+ * `nativeType` and `nativeId`, which point at the native resource. An optional field of the
+ * shared type that the record does not have is `null` (see `SHARED_OPTIONAL_FIELDS`), so a
+ * client that merges resources clears it.
  */
 export function sharedResource(record: MirrorFields): JsonApiResource | undefined {
   const { shared } = record
   if (!shared) return undefined
   const { type, ...fields } = shared
+  // `null` for each optional field that the record does not have. A value below replaces it.
+  const absent: Record<string, Json> = {}
+  for (const name of SHARED_OPTIONAL_FIELDS[type] ?? []) absent[name] = null
   return {
     type: sharedResourceType(type),
     id: sharedResourceId(record),
     attributes: {
+      ...absent,
       ...common(record),
       ...(JSON.parse(JSON.stringify(fields)) as Record<string, Json>),
       connector: record.connector,

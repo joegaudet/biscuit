@@ -39,7 +39,12 @@ export interface LiveMirrorOptions {
   readonly maxBatch?: number
   /** The most JSON characters of the resources in one `publish`. Default 256000. */
   readonly maxBatchBytes?: number
-  /** How many records the mirror remembers, to find the rooms of a delete. Default 50000. */
+  /**
+   * How many records the mirror remembers, to find the rooms of a delete. Default 50000. The
+   * memory is the fallback: a change event with `removed` (each event of the runtime has it)
+   * names the scope of a deleted record, so the delete finds its room with no memory. A `room`
+   * option of your own still needs the memory, because it maps a whole record.
+   */
   readonly remember?: number
   /** Gets each failure. The sync goes on. The error never holds a token. */
   readonly onError?: (error: unknown, context: LiveMirrorError) => void
@@ -140,18 +145,30 @@ export function liveMirror(
     for (const room of rooms) seen.add(room)
   }
 
-  function remove(ref: RecordRef, tenant: string): void {
+  /**
+   * `scoped`: the event had a `removed` entry for the ref, so `scope` is the scope the record
+   * had (`undefined`: it had none). Then the room comes from the scope, and no memory is needed.
+   */
+  function remove(ref: RecordRef, tenant: string, scoped: boolean, scope?: string): void {
     const key = refKey(tenant, ref)
     const known = remembered.get(key)
     remembered.delete(key)
-    // The change event has no scope for a deleted record. With no memory of the record (after
-    // a restart), the delete goes to each room of the connector that this mirror knows.
-    const rooms = known?.rooms ?? [
-      ...new Set([
-        roomName(tenant, ref.connector),
-        ...(roomsSeen.get(JSON.stringify([tenant, ref.connector])) ?? []),
-      ]),
-    ]
+    let rooms: string[]
+    if (scoped && !options.room) {
+      // The rooms this mirror sent the record to are added: they can only be the same room,
+      // or a room that still shows the record.
+      rooms = [...new Set([roomName(tenant, ref.connector, scope), ...(known?.rooms ?? [])])]
+    } else {
+      // No scope in the event (an older runtime), or a `room` option that needs the whole
+      // record. With no memory of the record (after a restart), the delete goes to each room
+      // of the connector that this mirror knows.
+      rooms = known?.rooms ?? [
+        ...new Set([
+          roomName(tenant, ref.connector),
+          ...(roomsSeen.get(JSON.stringify([tenant, ref.connector])) ?? []),
+        ]),
+      ]
+    }
     let refs = known?.refs
     if (!refs) {
       refs = [{ type: resourceType(ref.connector, ref.type), id: ref.id }]
@@ -237,7 +254,7 @@ export function liveMirror(
     ;(timer as { unref?: () => void }).unref?.()
   }
 
-  const off = biscuit.onChange(({ tenant, connection, records, deleted }) => {
+  const off = biscuit.onChange(({ tenant, connection, records, deleted, removed }) => {
     if (stopped) return
     for (const record of records) {
       try {
@@ -247,9 +264,12 @@ export function liveMirror(
         report(error, { phase: 'map', tenant, ref: { connector, type, id } })
       }
     }
+    const scopes = new Map<string, string | undefined>()
+    for (const entry of removed ?? []) scopes.set(refKey(tenant, entry.ref), entry.scope)
     for (const ref of deleted) {
       try {
-        remove(ref, tenant)
+        const key = refKey(tenant, ref)
+        remove(ref, tenant, scopes.has(key), scopes.get(key))
       } catch (error) {
         report(error, { phase: 'map', tenant, ref })
       }

@@ -1,0 +1,53 @@
+plugins:
+  - rubocop-rspec
+
+AllCops:
+  TargetRubyVersion: 3.3
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - vendor/**/*
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Layout/LineLength:
+  Max: 130
+
+# The client has one short method for each route of the API.
+Metrics/ClassLength:
+  Max: 150
+Metrics/MethodLength:
+  Max: 16
+Metrics/AbcSize:
+  Max: 25
+
+# The client specs check several values of one answer in one example.
+RSpec/MultipleExpectations:
+  Max: 8
+RSpec/ExampleLength:
+  Max: 25
+RSpec/MultipleMemoizedHelpers:
+  Max: 8
+
+# Bundler.require loads the gem by its name.
+Naming/FileName:
+  Exclude:
+    - lib/biscuit-rails.rb
+
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+
+# Some specs make one example for each row of a table (each problem code, each operation).
+RSpec/LeakyLocalVariable:
+  Enabled: false
+# errors_spec.rb and retry_spec.rb are named for what they check.
+RSpec/SpecFilePathFormat:
+  Enabled: false
+
+# Steep reads `class X < Data.define(...)`. It does not read the block form.
+Style/DataInheritance:
+  Enabled: false
+# Steep 1.10 logs an error for an anonymous `**`.
+Style/ArgumentsForwarding:
+  UseAnonymousForwarding: false

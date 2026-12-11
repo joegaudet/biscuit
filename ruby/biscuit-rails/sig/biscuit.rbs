@@ -1,0 +1,275 @@
+# The public API of the client. The answers of the server are parsed JSON, with string keys.
+module Biscuit
+  VERSION: String
+
+  type json = Hash[String, untyped]
+  type headers = Hash[String | Symbol, String]
+  type auth = ^(Request) -> headers
+
+  def self.config: () -> Configuration
+  def self.configure: () { (Configuration) -> void } -> Configuration
+  def self.reset!: () -> nil
+  def self.client: (?tenant: untyped, ?user_id: untyped, ?claims: json?, ?auth: auth?) -> Client
+
+  class Error < StandardError
+  end
+
+  class ConfigurationError < Error
+  end
+
+  class TokenError < Error
+  end
+
+  class ConnectionError < Error
+  end
+
+  class TimeoutError < ConnectionError
+  end
+
+  class InvalidResponseError < Error
+  end
+
+  class ApiError < Error
+    attr_reader status: Integer
+    attr_reader code: String
+    attr_reader problem: json?
+    @headers: Hash[String, String]
+
+    def initialize: (Integer status, ?json? problem, ?Hash[String, String] headers) -> void
+    def detail: () -> String?
+  end
+
+  class InvalidInputError < ApiError
+    def errors: () -> Array[json]
+  end
+
+  class UnauthenticatedError < ApiError
+  end
+
+  class ForbiddenError < ApiError
+  end
+
+  class RefusedError < ApiError
+  end
+
+  class NoPolicyError < ApiError
+  end
+
+  class NotFoundError < ApiError
+  end
+
+  class NoConnectionError < ApiError
+  end
+
+  class NeedsReauthError < ApiError
+  end
+
+  class RateLimitedError < ApiError
+    def retry_after: () -> Float?
+    def rate_limit: () -> json?
+  end
+
+  class UpstreamError < ApiError
+    def upstream_status: () -> Integer?
+  end
+
+  class ServerError < ApiError
+  end
+
+  module Errors
+    BY_CODE: Hash[String, singleton(ApiError)]
+
+    def self?.from_response: (Integer status, String? body, Hash[String, String] headers) -> ApiError
+    def self?.problem_of: (String? body) -> json?
+    def self?.retry_after: (String? value, ?now: Time) -> Float?
+  end
+
+  class Token
+    HEADER: Hash[String, String]
+    MIN_SECRET_BYTES: Integer
+
+    attr_reader audience: String
+    attr_reader ttl: Numeric
+    @secret: String
+
+    def initialize: (secret: untyped, ?audience: String, ?ttl: untyped) -> void
+    def sign: (tenant: untyped, ?user_id: untyped, ?claims: json?, ?now: Time) -> String
+    def auth: (tenant: untyped, ?user_id: untyped, ?claims: json?) -> auth
+    def verify: (untyped token, ?now: Time) -> json
+
+    private
+
+    def parts: (untyped token) -> [String, String, String]
+    def digest: (String text) -> String
+    def encode: (String bytes) -> String
+    def decode: (String part) -> json
+    def secure_equal?: (String left, String right) -> bool
+  end
+
+  module Run
+    class Done
+      attr_reader output: untyped
+      attr_reader rate_limit: json?
+
+      def self.new: (output: untyped, rate_limit: json?) -> Done
+      def status: () -> "done"
+      def done?: () -> true
+      def pending?: () -> false
+    end
+
+    class Pending
+      attr_reader approval: json
+
+      def self.new: (approval: json) -> Pending
+      def status: () -> "pending"
+      def done?: () -> false
+      def pending?: () -> true
+    end
+
+    type result = Done | Pending
+
+    def self.from: (untyped body) -> result
+  end
+
+  class Operation
+    attr_reader id: Symbol
+    attr_reader verb: Symbol
+    attr_reader path: String
+    attr_reader retry: bool
+    attr_reader client_method: String
+
+    def self.new: (id: Symbol, verb: Symbol, path: String, retry: bool, client_method: String) -> Operation
+    def expand: (Hash[Symbol, untyped] params) -> String
+  end
+
+  module Operations
+    ROWS: Array[[Symbol, Symbol, String, bool, String]]
+    TABLE: Hash[Symbol, Operation]
+    NOT_CALLED: Hash[Symbol, String]
+
+    def self?.fetch: (Symbol id) -> Operation
+    def self?.segment: (untyped value) -> String
+  end
+
+  class Request
+    attr_reader operation: Symbol
+    attr_reader verb: String
+    attr_reader url: String
+
+    def self.new: (operation: Symbol, verb: String, url: String) -> Request
+  end
+
+  class Transport
+    RETRY_STATUSES: Array[Integer]
+    NETWORK_ERRORS: Array[singleton(Exception)]
+    VERBS: Hash[Symbol, singleton(Net::HTTPRequest)]
+    DEFAULTS: Hash[Symbol, untyped]
+
+    attr_reader base_url: String
+    @auth: auth?
+    @options: Hash[Symbol, untyped]
+    @sleeper: ^(Numeric) -> untyped
+
+    def initialize: (base_url: untyped, ?auth: auth?, **untyped options) -> void
+    def self.base: (untyped url) -> String
+    def call: (Symbol id, ?Hash[Symbol, untyped] params, ?query: Hash[Symbol, untyped], ?body: untyped) -> untyped
+
+    private
+
+    def search: (Hash[Symbol, untyped] query) -> String
+    def retry_delay: (Error error, Integer attempt) -> Float?
+    def jitter: (Float ceiling) -> Float
+    def send_once: (Operation operation, URI::Generic uri, untyped body) -> Net::HTTPResponse
+    def headers: (Operation operation, URI::Generic uri, untyped body) -> Hash[String, String]
+    def own_headers: (Request request) -> headers
+    def connection: (URI::Generic uri) -> Net::HTTP
+    def parse: (Net::HTTPResponse response) -> untyped
+  end
+
+  class Client
+    attr_reader connectors: Connectors
+    attr_reader actions: Actions
+    attr_reader records: Records
+    attr_reader approvals: Approvals
+    attr_reader connections: Connections
+    @transport: Transport
+
+    def initialize: (base_url: untyped, ?auth: auth?, **untyped options) -> void
+    def base_url: () -> String
+    def health: () -> json
+    def openapi: () -> json
+    def query: (Hash[untyped, untyped] query) -> json
+
+    class Resource
+      @transport: Transport
+
+      def initialize: (Transport transport) -> void
+
+      private
+
+      def call: (Symbol id, ?Hash[Symbol, untyped] params, ?query: Hash[Symbol, untyped], ?body: untyped) -> untyped
+    end
+
+    class Connectors < Resource
+      def list: () -> Array[json]
+    end
+
+    class Actions < Resource
+      def list: (?connector: String?, ?risk: String?, ?search: String?, ?limit: Integer?, ?cursor: String?) -> json
+      def all: (**untyped filter) { (json) -> void } -> void
+             | (**untyped filter) -> Enumerator[json, void]
+      def get: (String name) -> json
+      def run: (String name, ?untyped input, ?connection_id: String?) -> Run::result
+    end
+
+    class Records < Resource
+      def get: (Hash[untyped, untyped] ref) -> json?
+      def links: (Hash[untyped, untyped] ref) -> Array[json]
+
+      private
+
+      def params: (Hash[untyped, untyped] ref) -> Hash[Symbol, untyped]
+    end
+
+    class Approvals < Resource
+      def list: (?state: String?) -> Array[json]
+      def get: (String id) -> json
+      def approve: (String id) -> json
+      def reject: (String id, ?String? reason) -> json
+    end
+
+    class Connections < Resource
+      def list: (?connector: String?) -> Array[json]
+      def get: (String id) -> json
+      def start: (String connector, ?kind: String?) -> json
+      def callback_url: (String connector) -> String
+      def create_with_token: (String connector, token: String, ?kind: String?, ?extra: Hash[String, String]?) -> json
+      def remove: (String id) -> nil
+    end
+  end
+
+  class Configuration
+    CLIENT_OPTIONS: Array[Symbol]
+
+    attr_accessor base_url: String?
+    attr_accessor headers: headers?
+    attr_accessor open_timeout: Numeric?
+    attr_accessor read_timeout: Numeric?
+    attr_accessor write_timeout: Numeric?
+    attr_accessor retries: Integer?
+    attr_accessor backoff: Numeric?
+    attr_accessor max_backoff: Numeric?
+    attr_accessor secret: String?
+    attr_accessor audience: String
+    attr_accessor token_ttl: Numeric
+    attr_accessor auth: auth?
+    attr_accessor tenant_of: (^(untyped) -> untyped)?
+    attr_accessor user_id_of: ^(untyped) -> untyped
+
+    def initialize: () -> void
+    def base_url!: () -> String
+    def client_options: () -> Hash[Symbol, untyped]
+    def token: () -> Token
+    def merge!: (untyped options) -> self
+  end
+end

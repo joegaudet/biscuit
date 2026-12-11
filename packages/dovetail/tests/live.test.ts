@@ -183,6 +183,16 @@ describe('liveMirror with a real Dovetail server', () => {
                 updatedAt: '2026-12-11T10:00:00.000Z',
                 state: 'open',
                 kind: 'pull-request',
+                // Each optional field of a work item that this record does not have.
+                body: null,
+                key: null,
+                stateLabel: null,
+                author: null,
+                assignees: null,
+                repo: null,
+                labels: null,
+                createdAt: null,
+                closedAt: null,
                 connector: 'tracker',
                 nativeType: 'pull_request',
                 nativeId: '42',
@@ -210,6 +220,100 @@ describe('liveMirror with a real Dovetail server', () => {
       { op: 'delete', ref: { type: 'biscuit-tracker-pull-request', id: '42' } },
       { op: 'delete', ref: { type: 'biscuit-work-item', id: 'tracker:pull_request:42' } },
     ])
+  })
+
+  it('sends a delete after a restart to the room of the scope, and not to a sibling room', async () => {
+    const { h, page, mirror } = await world()
+    const SIBLING = roomName('tenant-1', 'tracker', 'acme/other')
+    await h.biscuit.apply(h.connection, [
+      upsert(pull('42')),
+      upsert(pull('43', { scope: 'acme/other' })),
+    ])
+    // The restart: the first mirror goes, with its memory of where each record went.
+    mirror.stop()
+    const fresh = liveMirror(h.biscuit, page.server, { debounceMs: 0 })
+    cleanup.push(() => fresh.stop())
+
+    const ada = await client(page.connect, 'ada')
+    await ada.join(ROOM)
+    const sibling = await client(page.connect, 'ada')
+    await sibling.join(SIBLING)
+    const all = await client(page.connect, 'ada')
+    await all.join(roomName('tenant-1', 'tracker'))
+    // A join sends the state of the room. Read it, so only the delete is left.
+    const drain = async (who: typeof ada) => {
+      while (!(await who.quiet())) await who.next()
+    }
+    await Promise.all([drain(ada), drain(sibling), drain(all)])
+
+    await h.biscuit.apply(h.connection, [{ op: 'delete', ref: ref('42') }])
+    const ops = [await ada.next(), await ada.next()].flatMap(message =>
+      message.type === 'feed' ? message.ops : [],
+    )
+    expect(ops).toEqual([
+      { op: 'delete', ref: { type: 'biscuit-tracker-pull-request', id: '42' } },
+      { op: 'delete', ref: { type: 'biscuit-work-item', id: 'tracker:pull_request:42' } },
+    ])
+    expect(await sibling.quiet()).toBe(true)
+    expect(await all.quiet()).toBe(true)
+    expect(fresh.stats.removed).toBe(2)
+  })
+
+  it('falls back to its memory for an event with no removed list', async () => {
+    const removes: string[] = []
+    const listeners: Parameters<Harness['biscuit']['onChange']>[0][] = []
+    const { h } = await world()
+    const mirror = liveMirror(
+      {
+        connectors: h.biscuit.connectors,
+        onChange: listener => {
+          listeners.push(listener)
+          return () => undefined
+        },
+      },
+      { publish: () => undefined, remove: room => void removes.push(room) },
+      { debounceMs: 0 },
+    )
+    const record = {
+      ...pull('1'),
+      tenant: 'tenant-1',
+      connectionId: h.connection.id,
+      syncedAt: '2026-12-11T10:00:00.000Z',
+    }
+    const event = { tenant: 'tenant-1', connection: h.connection }
+    await listeners[0]!({ ...event, records: [record], deleted: [] })
+    // An event built by hand, as an older runtime sent it: `deleted` only.
+    await listeners[0]!({ ...event, records: [], deleted: [ref('1')] })
+    expect(removes).toEqual([ROOM, ROOM])
+    // With no memory and no `removed`, the delete goes to each room the mirror knows.
+    await listeners[0]!({ ...event, records: [], deleted: [ref('2')] })
+    expect([...new Set(removes.slice(2))].sort()).toEqual(
+      [roomName('tenant-1', 'tracker'), ROOM].sort(),
+    )
+    mirror.stop()
+  })
+
+  it('asks biscuit.visibility when authorizeRoom gets no policy option', async () => {
+    const h = await harness(tracker, { policy, connection: { kind: 'install', account: 'a' } })
+    const authorize = authorizeRoom<TestUser>(h.biscuit, {
+      caller: user => ({ tenant: user.tenant, userId: user.id }),
+    })
+    const errors: unknown[] = []
+    expect(await authorize(USERS.ada!, ROOM, 'join')).toBe(true)
+    expect(await authorize(USERS.scoped!, ROOM, 'join')).toBe(true)
+    expect(await authorize(USERS.other!, ROOM, 'join')).toBe(false)
+    expect(await authorize(USERS.mallory!, ROOM, 'join')).toBe(false)
+    // A refusal of the policy is a plain "no": `onError` does not get it.
+    const refusing = authorizeRoom<TestUser>(h.biscuit, {
+      caller: user => ({ tenant: user.tenant, userId: user.id }),
+      onError: error => errors.push(error),
+    })
+    expect(await refusing(USERS.refused!, ROOM, 'join')).toBe(false)
+    expect(errors).toEqual([])
+    // The same answer as a query of that caller.
+    await expect(
+      h.biscuit.query({ connectors: ['tracker'] }, { tenant: 'tenant-1', userId: 'refused' }),
+    ).rejects.toMatchObject({ code: 'REFUSED' })
   })
 
   it('refuses a caller that the policy does not let see the room', async () => {

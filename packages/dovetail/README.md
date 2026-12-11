@@ -39,7 +39,7 @@ const biscuit = createBiscuit({ connectors, store, secrets, policy })
 const dovetail = createDovetailServer({
   authenticate: token => sessions.userOf(token), // the host app
   authorize: authorizeRoom(biscuit, {
-    policy, // the same object that createBiscuit got
+    // No `policy` here: the hook asks the policy of the runtime, through `biscuit.visibility`.
     caller: user => ({ tenant: user.orgId, userId: user.id }),
     otherRooms: (user, room, action) => myOtherRooms(user, room, action),
   }),
@@ -112,7 +112,9 @@ It subscribes with `biscuit.onChange`.
 - **Batching.** Changes wait for `debounceMs`, then go out as one `publish` for each room. The
   window is fixed: a long burst still goes out each `debounceMs`. When one record changes two
   times in the window, only the last state goes out.
-- **Deletes.** Each resource of a deleted record gets a `remove` in each room it went to.
+- **Deletes.** Each resource of a deleted record gets a `remove` in the room of its scope. The
+  change event names the scope the record had (`removed`). So a delete finds its room also
+  after a restart, and it does not go to a sibling room.
 - **A scope change.** A record that moves to another room is removed from its old room.
 - **Errors.** The listener never throws and never waits for Dovetail. So a failure here cannot
   fail a sync. `onError` gets each failure. When a batch fails, each resource is sent alone, so
@@ -120,10 +122,13 @@ It subscribes with `biscuit.onChange`.
 
 Limits:
 
-- The change event of Biscuit has no scope for a deleted record. The mirror remembers where
-  each record went, in memory (`remember`). After a restart it does not know. Then a delete goes
-  to the `all` room, and to each room of the connector that this process sent to. A client in
-  another room keeps the deleted record until it loads again.
+- The mirror also remembers where each record went, in memory (`remember`). It needs the memory
+  in two cases: a `room` option of your own (it maps a whole record, and a delete has only the
+  scope), and a change event with no `removed` list. In these cases, after a restart, a delete
+  goes to the `all` room and to each room of the connector that this process sent to. A client
+  in another room keeps the deleted record until it loads again.
+- A record that changes its scope while the process is down stays in its old room until a
+  client loads again. The mirror learns the old room from its memory only.
 - Dovetail refuses a room name, a type or an id longer than 256 characters. `onError` gets it.
 - Nothing is kept when Dovetail is down. A client that joins later gets the feed history of
   Dovetail only. Load the first state with a Biscuit query.
@@ -132,7 +137,7 @@ Limits:
 
 ```ts
 function authorizeRoom<U>(
-  biscuit: Pick<Biscuit, 'mode' | 'store' | 'connectors'>,
+  biscuit: Pick<Biscuit, 'mode' | 'store' | 'connectors'> & Partial<Pick<Biscuit, 'visibility'>>,
   options: {
     caller: (user: U) => Caller | undefined | Promise<Caller | undefined>
     policy?: Pick<Policy, 'filterQuery'>
@@ -152,13 +157,17 @@ Dovetail calls the hook with the action `join` or `write`. For a Biscuit room:
 - `join` is refused with no user, with no caller, and for a room name that `roomName` did not
   write.
 - `join` is refused when the tenant of the caller is not the tenant of the room.
-- Then `policy.filterQuery({ connectors: [connector] }, caller)` decides:
+- Then the policy decides. The hook calls `biscuit.visibility({ connectors: [connector] },
+caller)`. That is the decision a query of this caller gets, from the policy of
+  `createBiscuit`. With the `policy` option, the hook calls `policy.filterQuery` of that object
+  instead. The answer decides:
   - `'refuse'` refuses.
   - `scopes` with no entry for the connector refuses. `'all'` allows each room of the
     connector. A list allows the rooms of these scopes. The `all` room needs `'all'`.
   - `connections` allows the room only when it names each connection of the connector in the
     tenant. A room holds the records of each connection.
-- With no `policy`, a join is refused. In `development` mode, a caller of the tenant can join.
+- With no policy in the runtime and no `policy` option, a join is refused. In `development`
+  mode, a caller of the tenant can join.
 - An error of a hook is a refusal.
 
 A room that is not a Biscuit room goes to `otherRooms`. With no `otherRooms`, it is refused.
@@ -182,6 +191,8 @@ isBiscuitRoom(room)
 resourceType('github', 'pull_request') // 'biscuit-github-pull-request'
 sharedResourceType('work-item') // 'biscuit-work-item'
 SHARED_RESOURCE_TYPES // the five shared types
+SHARED_OPTIONAL_FIELDS['person'] // ['handle', 'email', 'avatarUrl', 'bot']
+SHARED_REQUIRED_FIELDS['person'] // ['name']
 resourceId(record) // the id in the service
 sharedResourceId(record) // 'github:pull_request:42'
 parseSharedResourceId('github:pull_request:42') // { connector, type, id }
@@ -227,5 +238,11 @@ The shared resource has the type `biscuit-<shared type>` and the id
 `<connector>:<native type>:<id>`. Its attributes are the fields of the shared record, plus
 `url`, `title`, `updatedAt`, `connector`, `nativeType` and `nativeId`. A ref (`author`, `repo`)
 is an attribute with `connector`, `type` and `id`. It is not a JSON:API relationship.
+
+An optional field of the shared type that the record does not have is sent as `null`.
+`SHARED_OPTIONAL_FIELDS` lists these fields for each shared type. A client that merges a pushed
+resource (WarpDrive) then clears a field that the record lost. `url`, `title` and `updatedAt`
+of the record are not in the list: an absent one is left out. The native resource has no such
+list, so a native field that goes away keeps its old value in a client that merges.
 
 No token is in a resource: a `StoredRecord` has none.

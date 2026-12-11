@@ -1,0 +1,11 @@
+# frozen_string_literal: true
+
+# Steep checks the client. The Railtie and the controller concern are Rails DSL code: the specs
+# test them.
+target :lib do
+  signature "sig"
+  check "lib/biscuit.rb", "lib/biscuit/version.rb", "lib/biscuit/errors.rb", "lib/biscuit/token.rb",
+        "lib/biscuit/run.rb", "lib/biscuit/operations.rb", "lib/biscuit/transport.rb", "lib/biscuit/client.rb",
+        "lib/biscuit/configuration.rb"
+  library "json", "net-http", "openssl", "time", "uri"
+end
