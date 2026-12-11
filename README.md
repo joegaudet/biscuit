@@ -50,7 +50,7 @@ Each package has a README with its public API.
 | [`@biscuit-ts/millwork`](packages/millwork/README.md)         | Records as typed WarpDrive records, with Millwork codecs.                                 |
 | [`@biscuit-ts/dovetail`](packages/dovetail/README.md)         | Live updates of the mirror through Dovetail.                                              |
 | [`@biscuit-ts/marquetry`](packages/marquetry/README.md)       | Marquetry: catalog entries, the approval card and tool components for a chat.             |
-| [`biscuit-rails`](ruby/biscuit-rails/README.md)               | A thin Rails client of the Biscuit server. A Ruby gem.                                    |
+| [`biscuit-ts-rails`](ruby/biscuit-ts-rails/README.md)         | A thin Rails client of the Biscuit server. A Ruby gem.                                    |
 | [`biscuit-django`](python/biscuit-django/README.md)           | A thin Django client of the Biscuit server. A Python package.                             |
 
 ## Build and test
@@ -69,7 +69,7 @@ pnpm test:ember   # QUnit in headless Chrome, through test-app/
 ```
 
 The Rails and Django clients have their own checks. The first needs Ruby 3.3 or later and
-`bundle install` in `ruby/biscuit-rails`. The second needs [uv](https://docs.astral.sh/uv/).
+`bundle install` in `ruby/biscuit-ts-rails`. The second needs [uv](https://docs.astral.sh/uv/).
 
 ```bash
 sh ruby/check.sh     # rubocop, steep, rspec
