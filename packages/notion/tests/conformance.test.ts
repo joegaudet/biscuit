@@ -1,15 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { readOpenApi } from '@biscuit-ts/codegen'
-import {
-  FAKE_ACCESS_TOKEN,
-  FAKE_REFRESH_TOKEN,
-  FAKE_REFRESHED_TOKEN,
-} from '@biscuit-ts/test-support'
-import {
-  connectorConformance,
-  type CheckId,
-  type ConformanceOptions,
-} from '@biscuit-ts/test-support/conformance'
+import { connectorConformance, type ConformanceOptions } from '@biscuit-ts/test-support/conformance'
 import { createSync, notion, WEBHOOK_EVENTS, WEBHOOK_SECRET } from '../src/index.js'
 import {
   BOT_ID,
@@ -59,31 +50,10 @@ const entities: Record<string, { id: string; type: string }> = {
   view: { id: 'a3f9d3e2-1abc-42de-b904-badc0ffee001', type: 'view' },
 }
 
-// The token URL of Notion is below the base URL of the connector (`…/v1/oauth/token`). The suite
-// adds a route for that absolute URL, and reads its requests by that URL. The fake service
-// matches an absolute URL of its own origin against the path below its base URL, so with the
-// base URL `…/v1` that route never matches. Two runs cover each check:
-// 1. The base URL of the connector, with a token route of this file. It skips `auth.oauth`,
-//    which counts the token requests by the absolute URL.
-// 2. A fake service with the origin as its base URL, for `auth.oauth` only.
-
-/** The token answer of the suite (`tokenResponse` in its checks), plus the workspace fields. */
-const tokenAnswer = (request: { body: unknown }): object => ({
-  access_token:
-    (request.body as { grant_type?: string } | undefined)?.grant_type === 'refresh_token'
-      ? FAKE_REFRESHED_TOKEN
-      : FAKE_ACCESS_TOKEN,
-  refresh_token: FAKE_REFRESH_TOKEN,
-  token_type: 'bearer',
-  expires_in: 3600,
-  ...workspaceToken,
-})
-
 const options: ConformanceOptions = {
-  routes: service => {
-    notionRoutes(service, world())
-    service.on('POST', '/oauth/token', tokenAnswer)
-  },
+  // The token URL is below the base URL (`…/v1/oauth/token`). The suite adds its own route for
+  // that absolute URL, and `oauth.token` below adds the workspace fields to its answer.
+  routes: service => notionRoutes(service, world()),
   secrets: { [WEBHOOK_SECRET]: TOKEN },
   // One search result for each request, so that each search resource has two pages or more.
   settings: { syncPageSize: 1, backfillDays: 0 },
@@ -132,34 +102,5 @@ const options: ConformanceOptions = {
   ],
 }
 
-connectorConformance(connector, { ...options, skip: ['auth.oauth'] })
-
-const ALL_CHECKS: readonly CheckId[] = [
-  'define',
-  'actions.names',
-  'actions.meta',
-  'actions.input',
-  'actions.risk',
-  'parity',
-  'auth.specs',
-  'auth.oauth',
-  'auth.token',
-  'http.origin',
-  'http.refresh',
-  'http.leak',
-  'webhooks.signature',
-  'webhooks.delivery',
-  'webhooks.changes',
-  'sync.pull',
-  'sync.resume',
-  'sync.fetch',
-  'references.pattern',
-  'references.samples',
-]
-
-connectorConformance(connector, {
-  ...options,
-  service: { baseUrl: 'https://api.notion.com' },
-  routes: service => notionRoutes(service, world(), '/v1'),
-  skip: ALL_CHECKS.filter(check => check !== 'auth.oauth'),
-})
+// One run, with no skipped check.
+connectorConformance(connector, options)

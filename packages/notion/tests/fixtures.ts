@@ -267,10 +267,9 @@ const notFound = () =>
 
 /**
  * Routes of a small fake Notion. The answers have the shapes of the SDK response types.
- * `prefix` goes before each path, for a fake service whose base URL has no `/v1`.
  */
-export function notionRoutes(service: FakeService, data: World, prefix = ''): void {
-  service.on('POST', `${prefix}/search`, request => {
+export function notionRoutes(service: FakeService, data: World): void {
+  service.on('POST', `/search`, request => {
     const body = (request.body ?? {}) as {
       filter?: { value?: string }
       page_size?: number
@@ -283,7 +282,7 @@ export function notionRoutes(service: FakeService, data: World, prefix = ''): vo
       page_or_data_source: {},
     })
   })
-  service.on('GET', `${prefix}/blocks/{block_id}/children`, request =>
+  service.on('GET', `/blocks/{block_id}/children`, request =>
     paged(
       data.blocks[request.params['block_id']!] ?? [],
       request.query.get('start_cursor'),
@@ -291,7 +290,7 @@ export function notionRoutes(service: FakeService, data: World, prefix = ''): vo
       { type: 'block', block: {} },
     ),
   )
-  service.on('GET', `${prefix}/comments`, request => {
+  service.on('GET', `/comments`, request => {
     if (data.commentsForbidden) {
       return reply(
         { object: 'error', status: 403, code: 'restricted_resource', message: 'No capability' },
@@ -305,22 +304,22 @@ export function notionRoutes(service: FakeService, data: World, prefix = ''): vo
       { type: 'comment', comment: {} },
     )
   })
-  service.on('GET', `${prefix}/comments/{comment_id}`, request => {
+  service.on('GET', `/comments/{comment_id}`, request => {
     const found = Object.values(data.comments)
       .flat()
       .find(item => item.id === request.params['comment_id'])
     return found ?? notFound()
   })
-  service.on('GET', `${prefix}/pages/{page_id}`, request => {
+  service.on('GET', `/pages/{page_id}`, request => {
     return data.pages.find(item => item.id === request.params['page_id']) ?? notFound()
   })
-  service.on('GET', `${prefix}/data_sources/{data_source_id}`, request => {
+  service.on('GET', `/data_sources/{data_source_id}`, request => {
     return data.dataSources.find(item => item.id === request.params['data_source_id']) ?? notFound()
   })
-  service.on('GET', `${prefix}/databases/{database_id}`, request => {
+  service.on('GET', `/databases/{database_id}`, request => {
     return data.databases.find(item => item.id === request.params['database_id']) ?? notFound()
   })
-  service.on('GET', `${prefix}/users`, request =>
+  service.on('GET', `/users`, request =>
     paged(
       data.users,
       request.query.get('start_cursor'),
@@ -331,11 +330,11 @@ export function notionRoutes(service: FakeService, data: World, prefix = ''): vo
       },
     ),
   )
-  service.on('GET', `${prefix}/users/{user_id}`, request => {
+  service.on('GET', `/users/{user_id}`, request => {
     return data.users.find(item => item.id === request.params['user_id']) ?? notFound()
   })
   // The route that was added last wins.
-  service.on('GET', `${prefix}/users/me`, () => bot)
+  service.on('GET', `/users/me`, () => bot)
 }
 
 /** The connection of the tests: an install of the fake workspace. */

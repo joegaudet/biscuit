@@ -99,7 +99,9 @@ describe('OAuth round trip', () => {
       'base64',
     )
     expect(request!.headers.get('authorization')).toBe(`Basic ${basic}`)
-    expect(request!.body).toMatchObject({
+    // A JSON body, as the SDK sends it. The client id and secret are in the header only.
+    expect(request!.headers.get('content-type')).toBe('application/json')
+    expect(request!.body).toEqual({
       grant_type: 'authorization_code',
       code: 'fake-code',
       redirect_uri: redirectUri,
@@ -178,6 +180,11 @@ describe('OAuth round trip', () => {
       .catch((caught: unknown) => caught as Error)
     expect(error).toBeInstanceOf(Error)
     expect(String((error as Error).message)).not.toContain('fake-notion-refresh-token')
+    // A refused refresh is a lost grant.
+    expect(error).toMatchObject({ code: 'NEEDS_REAUTH' })
+    expect((await h.store.getConnection(h.caller.tenant, h.connection.id))?.status).toBe(
+      'needs-reauth',
+    )
   })
 })
 

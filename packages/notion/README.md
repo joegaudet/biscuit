@@ -240,8 +240,9 @@ memory of the documentation, and no request to Notion checked them:
 
 - Each request and response shape. The fixtures of the tests are hand-made from the SDK types.
 - The authorize URL and `owner=user` (documentation). The token URL is in the SDK.
-- The token exchange with a **form body**. The core runtime sends a form. The SDK sends JSON.
-  The refresh of this connector sends JSON, as the SDK does.
+- The token exchange and the refresh. Both send a **JSON body**, as the SDK does
+  (`tokenRequest: 'json'` in the auth specs), with the client id and secret in a Basic header.
+  The core runtime sends no `Notion-Version` header to the token URL.
 - The first webhook request and its `verification_token` body (documentation).
 - The `?p=` URL form, and that no other host (`notion.site`, `app.notion.com`) needs a pattern.
 - The rate of about 3 requests each second (documentation).

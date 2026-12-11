@@ -8,8 +8,11 @@
 // Facts:
 // - [docs] The authorize URL is https://api.notion.com/v1/oauth/authorize, with `owner=user`.
 // - [sdk]  The token URL is POST /v1/oauth/token. The client id and secret go in a Basic header.
-// - [sdk]  The SDK sends the token request as JSON. The core runtime sends a form body.
-//          Whether Notion accepts a form body is NOT verified. `refresh` below sends JSON.
+// - [sdk]  The SDK sends the token request as JSON: `{ grant_type, code, redirect_uri }` for
+//          the exchange and `{ grant_type, refresh_token }` for the refresh. The specs set
+//          `tokenRequest: 'json'`, so the core runtime sends both that way. Core sends no
+//          `Notion-Version` header to the token URL. Whether Notion needs it there is NOT
+//          verified.
 // - [sdk]  The token response has `access_token`, `refresh_token` (can be null), `bot_id`,
 //          `workspace_id`, `workspace_name`, `workspace_icon` and `owner`.
 // - [sdk]  `owner` is `{ type: 'user', user }` for a public integration that a person
@@ -94,53 +97,6 @@ export function credentialsOfToken(token: Readonly<Record<string, unknown>>): Cr
   }
 }
 
-/**
- * The refresh grant, as the SDK sends it: a JSON body `{ grant_type, refresh_token }` and the
- * client id and secret in a Basic header.
- */
-async function refresh(context: AuthContext, credentials: Credentials): Promise<Credentials> {
-  if (!isNonEmptyString(credentials.refreshToken)) {
-    throw new BiscuitError('NEEDS_REAUTH', 'The Notion connection has no refresh token.')
-  }
-  const clientId = await context.secret('clientId')
-  const clientSecret = await context.secret('clientSecret')
-  let response: Response
-  try {
-    response = await context.fetch(TOKEN_URL, {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/json',
-        authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
-        'Notion-Version': version(context),
-      },
-      body: JSON.stringify({
-        grant_type: 'refresh_token',
-        refresh_token: credentials.refreshToken,
-      }),
-    })
-  } catch {
-    throw new BiscuitError('UPSTREAM', 'The Notion token URL gave no response.')
-  }
-  if (!response.ok) {
-    // The body can echo the token: only the status goes in the error.
-    throw new BiscuitError('UPSTREAM', `Notion refused the token refresh (${response.status}).`, {
-      status: response.status,
-    })
-  }
-  const token: unknown = await response.json()
-  if (!isPlainObject(token)) {
-    throw new BiscuitError('UPSTREAM', 'The Notion token response is not an object.')
-  }
-  const next = credentialsOfToken(token)
-  return {
-    ...next,
-    // Notion can leave the refresh token out: keep the one that works.
-    refreshToken: next.refreshToken ?? credentials.refreshToken,
-    ...(credentials.extra ? { extra: credentials.extra } : {}),
-  }
-}
-
 function oauth(kind: OAuth2Spec['kind']): OAuth2Spec {
   return {
     type: 'oauth2',
@@ -150,10 +106,11 @@ function oauth(kind: OAuth2Spec['kind']): OAuth2Spec {
     scopes: [],
     secrets: ['clientId', 'clientSecret'],
     clientAuth: 'basic',
+    // The SDK sends the code exchange and the refresh as JSON, so core does the same.
+    tokenRequest: 'json',
     extraAuthorizeParams: { owner: 'user' },
     identify: async (_context, token) => identityOfToken(token),
     credentials: credentialsOfToken,
-    refresh,
   }
 }
 
