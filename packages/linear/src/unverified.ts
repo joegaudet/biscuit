@@ -19,8 +19,8 @@ export const UNVERIFIED = {
   /** The scopes that the connector asks for. */
   defaultScopes: ['read', 'write'],
   /**
-   * The docs say that the `scope` parameter is a list with commas. Core joins `scopes` with a
-   * space, so the spec holds one value that already has the commas.
+   * The docs say that the `scope` parameter is a list with commas. The OAuth specs pass this
+   * value as `OAuth2Spec.scopeSeparator`, and core joins the scope list with it.
    */
   scopeSeparator: ',',
   /** The authorize parameter that makes the token act as the app, not as the person. */
@@ -44,6 +44,11 @@ export const UNVERIFIED = {
       reset: 'x-ratelimit-complexity-reset',
     },
   },
+  /**
+   * A spent rate limit: HTTP 400 (not 429), with a GraphQL error whose `extensions.code` is
+   * this value. `classify` reads both.
+   */
+  rateLimited: { status: 400, code: 'RATELIMITED' },
   /** Webhook headers other than `linear-signature` (that one is verified). */
   deliveryHeader: 'linear-delivery',
   eventHeader: 'linear-event',

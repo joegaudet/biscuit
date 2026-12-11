@@ -1,7 +1,7 @@
 import { defineConnector, type Connector, type Reference } from '@biscuit-ts/core'
 import { actions } from './actions.js'
 import { auth, authorize, BASE_URL } from './auth.js'
-import { rateLimit } from './rate-limit.js'
+import { classify, rateLimit } from './rate-limit.js'
 import { types } from './records.js'
 import { issueKeyReference, issueUrlReference } from './references.js'
 import { skipped } from './skipped.js'
@@ -36,6 +36,7 @@ export function createLinear(options: LinearOptions = {}): Connector {
     sync,
     references,
     rateLimit,
+    classify,
     skipped,
   })
 }
@@ -47,7 +48,7 @@ export { actions, manifest, reviewed, SECRET_FIELDS } from './actions.js'
 export { auth, authorize, authorizationValue, AUTH_INDEX, BASE_URL, GRAPHQL_URL } from './auth.js'
 export { DOCUMENTS } from './documents.js'
 export { overrides, riskOf, type Override } from './overrides.js'
-export { rateLimit } from './rate-limit.js'
+export { classify, rateLimit } from './rate-limit.js'
 export {
   commentRecord,
   cycleRecord,

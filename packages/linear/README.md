@@ -186,9 +186,19 @@ const linear = createLinear({ teamKeys: ['ENG', 'OPS'] })
 ## Rate limits
 
 `rateLimit` reads `X-RateLimit-Requests-*` and `X-RateLimit-Complexity-*`. It returns the one
-with the smaller part left. Linear answers a spent limit with HTTP 400 and the code
-`RATELIMITED`. The HTTP client of core tries again only after a 429, so that call fails with
-`UPSTREAM`.
+with the smaller part left.
+
+Linear answers a spent limit with HTTP 400 and a GraphQL error with the code `RATELIMITED`, not
+with a 429. `classify` is the `Connector.classify` of this connector. It names that response a
+rate limit. The HTTP client of core then treats it as it treats a 429, for each action and each
+sync request:
+
+- It waits until the reset time of the header, when that is 30 seconds away or less. With no
+  reset header it backs off. Then it tries again, three times at most.
+- For a longer wait, or after the retries, it throws `BiscuitError('RATE_LIMITED')` with
+  `status: 400` and `details.rateLimit`.
+
+Each other 400 stays `UPSTREAM`.
 
 ## What is not verified
 
@@ -197,6 +207,7 @@ with the smaller part left. Linear answers a spent limit with HTTP 400 and the c
 - The OAuth URLs, the scope names, and the comma between scopes.
 - The `lin_api_` and `lin_oauth_` token prefixes, and the rule that an API key has no `Bearer`.
 - The names and the units of the rate-limit headers.
+- The status 400 and the error code `RATELIMITED` of a spent rate limit.
 - The `linear-delivery` header, and the action names `create`, `update` and `remove`.
 - The workflow state types `triage` and `duplicate`.
 - The text of the "not found" GraphQL error, which `fetch` reads as "the record is gone".

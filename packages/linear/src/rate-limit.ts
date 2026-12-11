@@ -1,4 +1,5 @@
-import type { RateLimit } from '@biscuit-ts/core'
+import type { RateLimit, ResponseClass } from '@biscuit-ts/core'
+import is from '@sindresorhus/is'
 import { UNVERIFIED } from './unverified.js'
 
 function numberOf(headers: Headers, name: string): number | undefined {
@@ -55,4 +56,27 @@ export function rateLimit(response: { status: number; headers: Headers }): RateL
   ].filter(value => value !== undefined)
   if (buckets.length === 0) return undefined
   return buckets.reduce((tightest, next) => (left(next) < left(tightest) ? next : tightest))
+}
+
+/**
+ * `Connector.classify` of Linear. Linear answers a spent rate limit with HTTP 400 and a GraphQL
+ * error whose `extensions.code` is `RATELIMITED` (see `UNVERIFIED.rateLimited`). The HTTP client
+ * of core then treats that response as it treats a 429. The wait comes from the reset header
+ * that `rateLimit` reads, because the response states no `Retry-After`.
+ */
+export function classify(response: {
+  status: number
+  headers: Headers
+  data: unknown
+}): ResponseClass | undefined {
+  if (response.status !== UNVERIFIED.rateLimited.status) return undefined
+  const errors = is.plainObject(response.data) ? response.data['errors'] : undefined
+  if (!is.array(errors)) return undefined
+  const limited = errors.some(
+    error =>
+      is.plainObject(error) &&
+      is.plainObject(error['extensions']) &&
+      error['extensions']['code'] === UNVERIFIED.rateLimited.code,
+  )
+  return limited ? { kind: 'rate-limited' } : undefined
 }

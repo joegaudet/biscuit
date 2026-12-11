@@ -63,6 +63,9 @@ describe('the auth specs', () => {
       secrets: ['clientId', 'clientSecret'],
     })
     expect(app).toMatchObject({ extraAuthorizeParams: { actor: 'app' } })
+    // A real scope list, and the separator of Linear. No one-element workaround.
+    expect(user).toMatchObject({ scopes: ['read', 'write'], scopeSeparator: ',' })
+    expect(app).toMatchObject({ scopes: ['read', 'write'], scopeSeparator: ',' })
   })
 
   it('starts the OAuth flow of a person with the scopes joined by commas', async () => {

@@ -128,8 +128,9 @@ const oauth = {
   type: 'oauth2',
   authorizeUrl: UNVERIFIED.authorizeUrl,
   tokenUrl: UNVERIFIED.tokenUrl,
-  // One value with commas: see `UNVERIFIED.scopeSeparator`.
-  scopes: [UNVERIFIED.defaultScopes.join(UNVERIFIED.scopeSeparator)],
+  scopes: UNVERIFIED.defaultScopes,
+  // Linear wants commas between the scopes: see `UNVERIFIED.scopeSeparator`.
+  scopeSeparator: UNVERIFIED.scopeSeparator,
   secrets: ['clientId', 'clientSecret'],
   clientAuth: 'body',
   identify: identifyOAuth,
