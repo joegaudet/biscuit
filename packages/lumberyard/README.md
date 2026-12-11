@@ -27,6 +27,19 @@ connector answers `NEEDS_REAUTH`.
 | `baseUrl` | Required. The origin of the server, with no path: `https://kb.example.com`.         |
 | `org`     | Optional. The slug of the team (`KB_TENANT`). The links to the app then include it. |
 
+Set these as connector settings, or pass them as the `settings` of one connection:
+
+```ts
+await biscuit.connections.createWithToken('lumberyard', {
+  caller,
+  credentials: { accessToken },
+  settings: { baseUrl: 'https://kb.example.com', org: 'acme' },
+})
+```
+
+The settings of the connection go over the connector settings. So one runtime can hold
+connections to more than one server or team. Do not put a secret in these settings.
+
 The connector checks the token with `GET /api/documents`. Lumberyard has no route that says who a
 token is. So the account of the connection is the host of the base URL. The name of the agent stays
 unknown to the connector.

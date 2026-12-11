@@ -47,6 +47,41 @@ describe('token auth', () => {
     expect(error.message).not.toContain('kb_unknown')
   })
 
+  it('takes baseUrl and org from the settings of the connection', async () => {
+    // The connector has no settings. Each connection names its own server and team.
+    const h = await harness(lumberyard, {
+      connection: false,
+      serviceOptions: { baseUrl: BASE_URL },
+      routes: service => void lumberyardRoutes(service),
+    })
+    const connection = await h.biscuit.connections.createWithToken('lumberyard', {
+      caller: h.caller,
+      credentials: { accessToken: FAKE_KB_TOKEN },
+      settings: { baseUrl: `${BASE_URL}/`, org: ORG },
+    })
+    expect(connection.account).toBe(ACCOUNT)
+    expect(connection.meta).toMatchObject({ baseUrl: BASE_URL, org: ORG })
+    const out = (await h.run('lumberyard.threads.list', {}, { connectionId: connection.id })) as {
+      data: unknown[]
+    }
+    expect(out.data).toHaveLength(3)
+  })
+
+  it('prefers the settings of the connection to the connector settings', async () => {
+    const h = await harness(lumberyard, {
+      connection: false,
+      serviceOptions: { baseUrl: BASE_URL },
+      settings: { baseUrl: 'https://other.invalid', org: 'other-team' },
+      routes: service => void lumberyardRoutes(service),
+    })
+    const connection = await h.biscuit.connections.createWithToken('lumberyard', {
+      caller: h.caller,
+      credentials: { accessToken: FAKE_KB_TOKEN },
+      settings: { baseUrl: BASE_URL, org: ORG },
+    })
+    expect(connection.meta).toMatchObject({ baseUrl: BASE_URL, org: ORG })
+  })
+
   it('needs the setting baseUrl', async () => {
     const { h, connection } = await connect({})
     await expect(connection).rejects.toMatchObject({ code: 'CONFIG' })

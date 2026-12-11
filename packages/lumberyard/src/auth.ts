@@ -76,7 +76,7 @@ async function identify(context: AuthContext, credentials: Credentials): Promise
   if (!rawBase) {
     throw new BiscuitError(
       'CONFIG',
-      'Lumberyard: set the connector setting `baseUrl` to the origin of the Lumberyard server.',
+      'Lumberyard: set `baseUrl` to the origin of the Lumberyard server. Use the connector settings, or the `settings` of the connection.',
     )
   }
   const baseUrl = normalizeBaseUrl(rawBase)
