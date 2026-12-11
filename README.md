@@ -37,6 +37,7 @@ Each package has a README with its public API.
 | [`@biscuit-ts/tools`](packages/tools/README.md)               | Actions and queries as tool definitions for agent SDKs.                                   |
 | [`@biscuit-ts/mcp`](packages/mcp/README.md)                   | Serves the same tools as an MCP server.                                                   |
 | [`@biscuit-ts/codegen`](packages/codegen/README.md)           | Reads OpenAPI and GraphQL schemas and writes the actions of a connector.                  |
+| [`@biscuit-ts/ical`](packages/ical/README.md)                 | iCalendar events: parse, write, and expand a recurrence in a time zone.                   |
 | [`@biscuit-ts/test-support`](packages/test-support/README.md) | Fake servers, fixtures and the conformance suite for connectors.                          |
 | [`@biscuit-ts/github`](packages/github/README.md)             | The GitHub connector.                                                                     |
 | [`@biscuit-ts/slack`](packages/slack/README.md)               | The Slack connector.                                                                      |

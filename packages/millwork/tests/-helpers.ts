@@ -119,6 +119,34 @@ export const pullRequest: MirrorRecord = {
   },
 }
 
+/** Hand-made from the `CalendarEvent` type of core: one changed instance of a weekly series. */
+export const eventRecord: MirrorRecord = {
+  connector: 'cal',
+  type: 'event',
+  id: 'standup/20261124',
+  data: { etag: '"7"' },
+  url: 'https://cal.example.com/e/standup',
+  title: 'Standup',
+  updatedAt: '2026-11-23T12:00:00.000Z',
+  scope: 'cal-team',
+  shared: {
+    type: 'event',
+    title: 'Standup',
+    start: '2026-11-24T17:30:00Z',
+    end: '2026-11-24T17:45:00Z',
+    timeZone: 'America/Vancouver',
+    status: 'confirmed',
+    transparency: 'busy',
+    meetingUrl: 'https://meet.example.com/standup',
+    organizer: { name: 'Ada', email: 'ada@example.com' },
+    attendees: [{ email: 'grace@example.com', response: 'accepted', role: 'required' }],
+    calendar: { connector: 'cal', type: 'calendar', id: 'cal-team' },
+    uid: 'standup@example.com',
+    series: { connector: 'cal', type: 'event', id: 'standup' },
+    occurrenceId: '2026-11-24T17:00:00Z',
+  },
+}
+
 export const everything: MirrorRecord[] = [
   ...users,
   ...issues,

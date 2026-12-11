@@ -301,7 +301,7 @@ export interface MirrorRecord {
   readonly scope?: string
 }
 
-export type SharedType = 'person' | 'message' | 'thread' | 'work-item' | 'repo'
+export type SharedType = 'person' | 'message' | 'thread' | 'work-item' | 'repo' | 'event'
 
 export interface Person {
   readonly type: 'person'
@@ -353,7 +353,75 @@ export interface Repo {
   readonly private?: boolean
   readonly defaultBranch?: string
 }
-export type SharedRecord = Person | Message | Thread | WorkItem | Repo
+
+/** `confirmed`: it is planned. `tentative`: it is not sure yet. `cancelled`: it does not occur. */
+export type EventStatus = 'confirmed' | 'tentative' | 'cancelled'
+/** `busy`: the event takes the time of its calendar. `free`: it does not (iCalendar `TRANSPARENT`). */
+export type EventTransparency = 'busy' | 'free'
+/** The answer of one attendee. `needs-action`: no answer yet. */
+export type AttendeeResponse = 'needs-action' | 'accepted' | 'declined' | 'tentative'
+/** `resource`: a room or a piece of equipment, not a person. */
+export type AttendeeRole = 'required' | 'optional' | 'resource'
+
+/** The organizer or one attendee. A guest from outside the service has an email and no record. */
+export interface EventParty {
+  /** The mirrored person, when the connector has one. */
+  readonly person?: RecordRef
+  readonly name?: string
+  readonly email?: string
+}
+export interface EventAttendee extends EventParty {
+  readonly response: AttendeeResponse
+  readonly role?: AttendeeRole
+}
+/** How an event repeats. Only the main event of a series has it. */
+export interface EventRecurrence {
+  /** An RFC 5545 rule with no `RRULE:` in front: `FREQ=WEEKLY;BYDAY=MO;COUNT=10`. */
+  readonly rule?: string
+  /** More start times (`RDATE`), in the form of `start`. */
+  readonly dates?: readonly string[]
+  /** Start times that the series skips (`EXDATE`), in the form of `start`. */
+  readonly exceptions?: readonly string[]
+}
+/**
+ * One event of a calendar. The interface name is not `Event`, because that is a DOM type.
+ *
+ * `start` and `end` have one of three forms, and the two have the same form:
+ * - A time with a zone: RFC 3339 with `Z` or an offset, `2026-03-09T16:00:00Z`. Prefer `Z`.
+ * - An all-day event: a date, `2026-03-09`. `allDay` is `true`.
+ * - A floating time: a local time with no offset, `2026-03-09T09:00:00`. It is the same wall
+ *   time in each zone, and `timeZone` is absent.
+ *
+ * `end` is exclusive: an all-day event of one day ends on the next date.
+ */
+export interface CalendarEvent {
+  readonly type: 'event'
+  readonly title?: string
+  readonly description?: string
+  readonly start: string
+  readonly end: string
+  readonly allDay?: boolean
+  /** The IANA zone of the wall time of the event: `America/Vancouver`. A series repeats in it. */
+  readonly timeZone?: string
+  readonly status: EventStatus
+  /** A booking page reads only this, `status`, `start` and `end` (see `busyBlock`). */
+  readonly transparency: EventTransparency
+  readonly location?: string
+  /** The address of the call of the event. */
+  readonly meetingUrl?: string
+  readonly organizer?: EventParty
+  readonly attendees?: readonly EventAttendee[]
+  /** The calendar record that holds the event. */
+  readonly calendar?: RecordRef
+  /** The iCalendar `UID`. Each copy of one event, in each calendar, has the same one. */
+  readonly uid?: string
+  readonly recurrence?: EventRecurrence
+  /** On one changed instance of a series: the main event of the series. */
+  readonly series?: RecordRef
+  /** On one instance of a series: its start in the rule (`RECURRENCE-ID`), in the form of `start`. */
+  readonly occurrenceId?: string
+}
+export type SharedRecord = Person | Message | Thread | WorkItem | Repo | CalendarEvent
 
 /** Points at a mirrored record. */
 export interface RecordRef {

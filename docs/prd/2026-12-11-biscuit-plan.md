@@ -411,6 +411,11 @@ The build changed these points of the plan. Each entry gives the reason.
   lists its unverified facts in its README. All tests use fake services.
 - DEV-12 **No hosted demo.** The demo is an in-page simulation: fake GitHub and Slack, a scripted
   agent, and the real Biscuit runtime, tools and components.
+- DEV-13 **`event` is the sixth shared type** (WI-A1 of the calendar plan). A calendar event fits
+  none of the five types. The TypeScript name is `CalendarEvent`, because `Event` is a DOM type.
+  A start and an end have three forms: a time with a zone, a date for an all-day event, and a
+  floating time. The store needs no migration: the `shared` projection is one `jsonb` column.
+  `busyBlock` in core gives only the time of an event, for a page that shows busy or free.
 
 More open questions from the build:
 
@@ -456,3 +461,4 @@ New work items from the answers:
 - 2026-12-11 · Drafted from the 30-question intake.
 - 2026-12-11 · Added the build record (DEV-1 to DEV-12) and OQ-7 to OQ-11.
 - 2026-12-11 · Added the answers from Joe (ANS-1 to ANS-7) and WI-N1 to WI-N6.
+- 2026-12-11 · Added the `event` shared type (DEV-13), from WI-A1 of the calendar plan.

@@ -190,7 +190,7 @@ isBiscuitRoom(room)
 
 resourceType('github', 'pull_request') // 'biscuit-github-pull-request'
 sharedResourceType('work-item') // 'biscuit-work-item'
-SHARED_RESOURCE_TYPES // the five shared types
+SHARED_RESOURCE_TYPES // the six shared types
 SHARED_OPTIONAL_FIELDS['person'] // ['handle', 'email', 'avatarUrl', 'bot']
 SHARED_REQUIRED_FIELDS['person'] // ['name']
 resourceId(record) // the id in the service

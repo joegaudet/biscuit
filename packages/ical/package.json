@@ -1,0 +1,53 @@
+{
+  "name": "@biscuit-ts/ical",
+  "version": "0.0.0",
+  "description": "iCalendar (RFC 5545) events for Biscuit: parse, write, and expand a recurrence in a time zone.",
+  "keywords": [
+    "biscuit",
+    "ember-workbench",
+    "icalendar",
+    "rrule"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/biscuit.git",
+    "directory": "packages/ical"
+  },
+  "homepage": "https://ember-workbench.dev/biscuit/",
+  "bugs": "https://github.com/joegaudet/biscuit/issues",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "peerDependencies": {
+    "@biscuit-ts/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@biscuit-ts/core": "workspace:^",
+    "vitest": "^5.0.4"
+  }
+}

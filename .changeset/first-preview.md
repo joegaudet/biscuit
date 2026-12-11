@@ -5,6 +5,7 @@
 "@biscuit-ts/dovetail": minor
 "@biscuit-ts/ember": minor
 "@biscuit-ts/github": minor
+"@biscuit-ts/ical": minor
 "@biscuit-ts/kiln": minor
 "@biscuit-ts/linear": minor
 "@biscuit-ts/lumberyard": minor

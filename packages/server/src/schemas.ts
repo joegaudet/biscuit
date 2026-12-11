@@ -184,9 +184,9 @@ const storedRecord: JsonSchema = {
     deleted: { type: 'boolean' },
     shared: {
       type: 'object',
-      description: 'The shared record: person, message, thread, work-item or repo.',
+      description: 'The shared record: person, message, thread, work-item, repo or event.',
       required: ['type'],
-      properties: { type: { enum: ['person', 'message', 'thread', 'work-item', 'repo'] } },
+      properties: { type: { enum: ['person', 'message', 'thread', 'work-item', 'repo', 'event'] } },
     },
     scope: string,
     tenant: string,
@@ -269,7 +269,7 @@ const connectorSummary: JsonSchema = {
         properties: {
           name: { ...string, description: 'For example `pull_request`.' },
           title: string,
-          shared: { enum: ['person', 'message', 'thread', 'work-item', 'repo'] },
+          shared: { enum: ['person', 'message', 'thread', 'work-item', 'repo', 'event'] },
         },
       },
     },

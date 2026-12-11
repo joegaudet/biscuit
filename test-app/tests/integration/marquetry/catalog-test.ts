@@ -30,6 +30,7 @@ const ENTRIES = [
   'BiscuitThreadCard',
   'BiscuitWorkItemCard',
   'BiscuitRepoCard',
+  'BiscuitEventCard',
   'BiscuitRecordList',
   'BiscuitLinkedRecords',
   'BiscuitConnectionStatus',
@@ -76,7 +77,7 @@ const issues = (type: string, props: unknown): string[] => {
 }
 
 module('marquetry | the catalog', function () {
-  test('it has the ten entries, and the registry has a component for each', function (assert) {
+  test('it has the eleven entries, and the registry has a component for each', function (assert) {
     assert.deepEqual(Object.keys(biscuitCatalog.components), ENTRIES)
     assert.deepEqual(Object.keys(biscuitRegistry).sort(), [...ENTRIES].sort())
   })
@@ -129,6 +130,19 @@ module('marquetry | the catalog', function () {
     assert.deepEqual(issues('BiscuitThreadCard', {}), [])
     assert.deepEqual(issues('BiscuitRepoCard', { name: 'app', private: true }), [])
     assert.deepEqual(
+      issues('BiscuitEventCard', {
+        start: '2026-03-09',
+        end: '2026-03-10',
+        allDay: true,
+        status: 'confirmed',
+        transparency: 'free',
+        attendees: [{ email: 'grace@example.test', response: 'accepted', role: 'optional' }],
+        calendar: { connector: 'cal', type: 'calendar', id: 'work' },
+        occurrenceId: '2026-03-09',
+      }),
+      [],
+    )
+    assert.deepEqual(
       issues('BiscuitRecordList', {
         title: 'Open issues',
         records: [REF, { shared: { type: 'repo', name: 'app' }, connector: 'github' }],
@@ -178,6 +192,19 @@ module('marquetry | the catalog', function () {
       'an author that is no reference',
     )
     assert.notDeepEqual(issues('BiscuitRepoCard', { name: 'app', private: 'yes' }), [])
+    const event = {
+      start: '2026-03-09',
+      end: '2026-03-10',
+      status: 'confirmed',
+      transparency: 'busy',
+    }
+    assert.notDeepEqual(issues('BiscuitEventCard', { ...event, status: 'maybe' }), [], 'a status')
+    assert.notDeepEqual(
+      issues('BiscuitEventCard', { ...event, attendees: [{ name: 'Grace' }] }),
+      [],
+      'an attendee with no response',
+    )
+    assert.notDeepEqual(issues('BiscuitEventCard', { ...event, end: undefined }), [], 'no end')
     assert.notDeepEqual(
       issues('BiscuitRecordList', { records: [{ shared: { type: 'page' } }] }),
       [],

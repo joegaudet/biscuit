@@ -105,6 +105,85 @@ const repoShape = {
   defaultBranch: z.string().optional().describe('The default branch, for example "main".'),
 }
 
+const partyShape = {
+  person: refProp('The record of the person.'),
+  name: text('The name of the person.').optional(),
+  email: z.string().max(500).optional().describe('The email address.'),
+}
+
+/** A start or an end of an event. The same three forms as `CalendarEvent` of core. */
+const eventTime = (what: string) =>
+  z
+    .string()
+    .max(100)
+    .describe(
+      `${what} A time with a zone ("2026-03-09T16:00:00Z"), a date for an all-day event ("2026-03-09"), or a floating time ("2026-03-09T09:00:00").`,
+    )
+
+const eventShape = {
+  title: text('The title of the event.').optional(),
+  description: text('The description.').optional(),
+  start: eventTime('When it starts.'),
+  end: eventTime('When it ends. The end is exclusive.'),
+  allDay: z.boolean().optional().describe('True for an all-day event.'),
+  timeZone: z
+    .string()
+    .max(100)
+    .optional()
+    .describe('The IANA zone of the event, for example "America/Vancouver".'),
+  status: z.enum(['confirmed', 'tentative', 'cancelled']).describe('The status of the event.'),
+  transparency: z
+    .enum(['busy', 'free'])
+    .describe('"busy" when the event takes the time of its calendar, "free" when it does not.'),
+  location: text('The place.').optional(),
+  meetingUrl: z
+    .string()
+    .max(2000)
+    .optional()
+    .describe('The address of the call. Only an http or https address becomes a link.'),
+  organizer: z.strictObject(partyShape).optional().describe('The person who organizes it.'),
+  attendees: z
+    .array(
+      z.strictObject({
+        ...partyShape,
+        response: z
+          .enum(['needs-action', 'accepted', 'declined', 'tentative'])
+          .describe('The answer of the attendee.'),
+        role: z
+          .enum(['required', 'optional', 'resource'])
+          .optional()
+          .describe('"resource" for a room or equipment.'),
+      }),
+    )
+    .max(500)
+    .optional()
+    .describe('The people who are invited, each with a response.'),
+  calendar: refProp('The calendar that holds it.'),
+  uid: z.string().max(1000).optional().describe('The iCalendar UID of the event.'),
+  recurrence: z
+    .strictObject({
+      rule: z
+        .string()
+        .max(1000)
+        .optional()
+        .describe('The RFC 5545 rule, for example "FREQ=WEEKLY;BYDAY=MO".'),
+      dates: z.array(z.string().max(100)).max(1000).optional().describe('More start times.'),
+      exceptions: z
+        .array(z.string().max(100))
+        .max(1000)
+        .optional()
+        .describe('The start times that the series skips.'),
+    })
+    .optional()
+    .describe('How the event repeats. Only the main event of a series has it.'),
+  series: refProp('The main event of the series, for one changed instance.'),
+  occurrenceId: z
+    .string()
+    .max(100)
+    .optional()
+    .describe('The start of this instance in the rule of its series.'),
+}
+
 const kind = <T extends string>(value: T) =>
   z.literal(value).describe(`Always "${value}". It is the "type" of the shared record.`)
 
@@ -116,9 +195,10 @@ const sharedSchema = z
     z.strictObject({ type: kind('thread'), ...threadShape }),
     z.strictObject({ type: kind('work-item'), ...workItemShape }),
     z.strictObject({ type: kind('repo'), ...repoShape }),
+    z.strictObject({ type: kind('event'), ...eventShape }),
   ])
   .describe(
-    'The "shared" object of a record: a person, a message, a thread, a work item or a repo.',
+    'The "shared" object of a record: a person, a message, a thread, a work item, a repo or an event.',
   )
 
 const inlineSchema = z.strictObject({ shared: sharedSchema, ...sourceShape })
@@ -165,6 +245,10 @@ export function biscuitDefinitions() {
     BiscuitRepoCard: {
       description: `One code repository: the name, the visibility and the default branch. ${FROM_RESULT} ${PREFER_REF}`,
       props: z.strictObject({ type: kind('repo').optional(), ...repoShape, ...sourceShape }),
+    },
+    BiscuitEventCard: {
+      description: `One calendar event: the title, the time, the status, the place, the call and the people. ${FROM_RESULT} ${PREFER_REF}`,
+      props: z.strictObject({ type: kind('event').optional(), ...eventShape, ...sourceShape }),
     },
     BiscuitRecordList: {
       description:

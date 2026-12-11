@@ -26,7 +26,7 @@ export interface RecordName {
   readonly id: string
 }
 
-const SHARED_TYPES = ['person', 'message', 'thread', 'work-item', 'repo'] as const
+const SHARED_TYPES = ['person', 'message', 'thread', 'work-item', 'repo', 'event'] as const
 export type SharedTypeName = (typeof SHARED_TYPES)[number]
 
 /**
@@ -35,7 +35,7 @@ export type SharedTypeName = (typeof SHARED_TYPES)[number]
  * (WarpDrive) then clears the field, and does not keep a stale value.
  *
  * Keep it equal to the shared types of `@biscuit-ts/core` (`Person`, `Message`, `Thread`,
- * `WorkItem`, `Repo`). A required field is not in the list: it is always sent.
+ * `WorkItem`, `Repo`, `CalendarEvent`). A required field is not in the list: it is always sent.
  */
 export const SHARED_OPTIONAL_FIELDS: Readonly<Record<SharedTypeName, readonly string[]>> = {
   person: ['handle', 'email', 'avatarUrl', 'bot'],
@@ -53,6 +53,21 @@ export const SHARED_OPTIONAL_FIELDS: Readonly<Record<SharedTypeName, readonly st
     'closedAt',
   ],
   repo: ['fullName', 'description', 'private', 'defaultBranch'],
+  event: [
+    'title',
+    'description',
+    'allDay',
+    'timeZone',
+    'location',
+    'meetingUrl',
+    'organizer',
+    'attendees',
+    'calendar',
+    'uid',
+    'recurrence',
+    'series',
+    'occurrenceId',
+  ],
 }
 
 /** The fields of each shared type that each record has. */
@@ -62,6 +77,7 @@ export const SHARED_REQUIRED_FIELDS: Readonly<Record<SharedTypeName, readonly st
   thread: [],
   'work-item': ['title', 'state', 'kind'],
   repo: ['name'],
+  event: ['start', 'end', 'status', 'transparency'],
 }
 
 function encodePart(part: string): string {

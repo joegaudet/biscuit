@@ -72,6 +72,7 @@ export const REF_FIELDS: Readonly<Record<string, RefField>> = {
   thread: { relationship: 'threadRecord', many: false, fallback: 'thread' },
   assignees: { relationship: 'assigneeRecords', many: true, fallback: 'person' },
   repo: { relationship: 'repoRecord', many: false, fallback: 'repo' },
+  series: { relationship: 'seriesRecord', many: false, fallback: 'event' },
 }
 
 /** The ref fields of each shared type. */
@@ -81,6 +82,9 @@ export const SHARED_REF_FIELDS: Readonly<Record<SharedType, readonly string[]>> 
   thread: ['author'],
   'work-item': ['author', 'assignees', 'repo'],
   repo: [],
+  // The calendar of an event has no shared type, and each person of an event is in an object
+  // with a response. So only the series is a relationship.
+  event: ['series'],
 }
 
 /** Says which shared type the record of a ref has. `undefined`: not known. */

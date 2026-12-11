@@ -25,6 +25,7 @@ import {
   comments,
   everything,
   issues,
+  eventRecord,
   pullRequest,
   repoRecord,
   stored,
@@ -47,7 +48,7 @@ function sharedBack(resource: JsonApiResource): SharedRecord {
     ...rest
   } = resource.attributes ?? {}
   const type = resource.type.replace('biscuit-', '')
-  const hasTitle = type === 'work-item' || type === 'thread'
+  const hasTitle = type === 'work-item' || type === 'thread' || type === 'event'
   // `null` is an absent optional field.
   const present = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== null))
   return { type, ...present, ...(hasTitle && title !== undefined ? { title } : {}) } as SharedRecord
@@ -61,6 +62,7 @@ describe('the shared resource', () => {
     ['work-item (Linear issue)', issues[0]!],
     ['work-item (hand-made pull request)', pullRequest],
     ['repo (hand-made)', repoRecord],
+    ['event (hand-made instance of a series)', eventRecord],
   ]
   test.each(cases)('%s goes to a resource and back', (_name, record) => {
     const resource = sharedResource(stored(record), { sharedTypeOf })!
@@ -93,6 +95,20 @@ describe('the shared resource', () => {
       // The resource of the live feed gets the same relationships.
       if (live) expect(normalizeResource(live, { sharedTypeOf })).toEqual(own)
     }
+  })
+
+  test('an instance of a series points at the main event, as in the live feed', () => {
+    const record = stored(eventRecord)
+    const own = sharedResource(record)!
+    expect(own.relationships).toEqual({
+      seriesRecord: {
+        data: { type: 'biscuit-event', id: 'cal:event:standup' },
+        links: { related: 'biscuit:record/cal/event/standup?view=shared' },
+      },
+    })
+    // An event with no end of a series has `null` for each optional field.
+    expect(own.attributes).toMatchObject({ recurrence: null, location: null, allDay: null })
+    expect(own.attributes).toEqual(dovetailShared(record)?.attributes)
   })
 
   test('a comment of Linear points at its author and at its issue', () => {
@@ -149,6 +165,7 @@ describe('the shared resource', () => {
       'threadRecord',
       'assigneeRecords',
       'repoRecord',
+      'seriesRecord',
     ])
   })
 })

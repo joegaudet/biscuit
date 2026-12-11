@@ -1106,7 +1106,7 @@
               "properties": {
                 "name": { "type": "string", "description": "For example `pull_request`." },
                 "title": { "type": "string" },
-                "shared": { "enum": ["person", "message", "thread", "work-item", "repo"] }
+                "shared": { "enum": ["person", "message", "thread", "work-item", "repo", "event"] }
               }
             }
           },
@@ -1246,10 +1246,10 @@
           "deleted": { "type": "boolean" },
           "shared": {
             "type": "object",
-            "description": "The shared record: person, message, thread, work-item or repo.",
+            "description": "The shared record: person, message, thread, work-item, repo or event.",
             "required": ["type"],
             "properties": {
-              "type": { "enum": ["person", "message", "thread", "work-item", "repo"] }
+              "type": { "enum": ["person", "message", "thread", "work-item", "repo", "event"] }
             }
           },
           "scope": { "type": "string" },

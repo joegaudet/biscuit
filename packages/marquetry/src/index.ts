@@ -21,6 +21,7 @@ export {
 export {
   BiscuitApproval,
   BiscuitConnectionStatus,
+  BiscuitEventCard,
   BiscuitLinkedRecords,
   BiscuitMessageCard,
   BiscuitPersonCard,

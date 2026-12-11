@@ -9,6 +9,7 @@ import type { TOC } from '@ember/component/template-only'
 import { array } from '@ember/helper'
 import { on } from '@ember/modifier'
 import type {
+  CalendarEvent,
   Connection,
   Message,
   Person,
@@ -19,6 +20,7 @@ import type {
   WorkItem,
 } from '@biscuit-ts/core'
 import {
+  BiscuitEvent,
   BiscuitMessage,
   BiscuitPerson,
   BiscuitRepo,
@@ -56,6 +58,8 @@ const thread = (props: BiscuitProps<'BiscuitThreadCard'>) => sharedOf<Thread>('t
 const workItem = (props: BiscuitProps<'BiscuitWorkItemCard'>) =>
   sharedOf<WorkItem>('work-item', props)
 const repo = (props: BiscuitProps<'BiscuitRepoCard'>) => sharedOf<Repo>('repo', props)
+const event = (props: BiscuitProps<'BiscuitEventCard'>) =>
+  sharedOf<CalendarEvent>('event', props)
 
 /** The line that says which service a card of inline data comes from. */
 const Source: TOC<{ Args: { connector: string | undefined } }> = <template>
@@ -99,6 +103,13 @@ export const BiscuitRepoCard: TOC<Signature<'BiscuitRepoCard'>> = <template>
   </div>
 </template>
 
+export const BiscuitEventCard: TOC<Signature<'BiscuitEventCard'>> = <template>
+  <div class="biscuit biscuit-card" data-biscuit-card="BiscuitEventCard" ...attributes>
+    <BiscuitEvent @event={{event @props}} @url={{@props.url}} />
+    <Source @connector={{@props.connector}} />
+  </div>
+</template>
+
 /** One record, loaded from the mirror by its reference. */
 export const BiscuitRecordCard: TOC<Signature<'BiscuitRecordCard'>> = <template>
   <div class="biscuit biscuit-card" data-biscuit-card="BiscuitRecordCard" ...attributes>
@@ -128,6 +139,9 @@ class InlineRecord extends Component<{ Args: { record: BiscuitInlineRecord } }> 
   get repo(): Repo | undefined {
     return this.shared<Repo>('repo')
   }
+  get event(): CalendarEvent | undefined {
+    return this.shared<CalendarEvent>('event')
+  }
 
   <template>
     {{#if this.person}}
@@ -140,6 +154,8 @@ class InlineRecord extends Component<{ Args: { record: BiscuitInlineRecord } }> 
       <BiscuitWorkItem @item={{this.workItem}} @url={{@record.url}} />
     {{else if this.repo}}
       <BiscuitRepo @repo={{this.repo}} @url={{@record.url}} />
+    {{else if this.event}}
+      <BiscuitEvent @event={{this.event}} @url={{@record.url}} />
     {{/if}}
     <Source @connector={{@record.connector}} />
   </template>

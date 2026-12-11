@@ -56,6 +56,7 @@ export { BiscuitApprovals } from './components/approvals.gts'
 export type { BiscuitApprovalsSignature } from './components/approvals.gts'
 export { BiscuitFields } from './components/fields.gts'
 export {
+  BiscuitEvent,
   BiscuitExternalLink,
   BiscuitMessage,
   BiscuitPerson,

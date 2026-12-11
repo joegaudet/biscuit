@@ -134,7 +134,7 @@ import recordsSource from 'docs-app/components/demos/records-demo.gts?raw'
 
     <h2>The display components</h2>
     <p>
-      Plain views of the five shared types.
+      Plain views of the six shared types.
       <code>&lt;BiscuitRecord @record&gt;</code>
       picks the view from the shared type of a record. The search example above uses it.
     </p>

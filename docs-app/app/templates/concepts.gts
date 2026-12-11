@@ -85,13 +85,14 @@ import untrusted from '../../samples/concepts/untrusted.ts?raw'
     repository, a channel, a team.
   </p>
   <p>
-    A connector can map a native type onto one of five shared types:
+    A connector can map a native type onto one of six shared types:
     <code>person</code>,
     <code>message</code>,
     <code>thread</code>,
-    <code>work-item</code>
+    <code>work-item</code>,
+    <code>repo</code>
     and
-    <code>repo</code>. A query with
+    <code>event</code>. A query with
     <code>shared: true</code>
     then reads issues of GitHub and Linear as one list of work items.
   </p>

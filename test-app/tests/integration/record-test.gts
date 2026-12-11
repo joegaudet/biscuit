@@ -2,8 +2,8 @@ import { module, test } from 'qunit'
 import { setupRenderingTest } from 'ember-qunit'
 import { render } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
-import { BiscuitRecord, BiscuitWorkItem } from '@biscuit-ts/ember'
-import type { WorkItem } from '@biscuit-ts/core'
+import { BiscuitEvent, BiscuitRecord, BiscuitWorkItem } from '@biscuit-ts/ember'
+import type { CalendarEvent, WorkItem } from '@biscuit-ts/core'
 import { RecordHarness } from 'test-app/tests/harnesses'
 import { axeViolations } from 'test-app/tests/helpers/axe'
 import { stored } from 'test-app/tests/helpers/fixtures'
@@ -148,6 +148,82 @@ module('<BiscuitRecord>', function (hooks) {
     await view.visibility.should.equal('Private')
     await view.branch.should.equal('Default branch: main')
     await view.description.should.equal('The app.')
+    assert.deepEqual(await axeViolations(), [])
+  })
+
+  test('an event shows its time, status, place, call and people', async function (assert) {
+    const record = stored({
+      connector: 'cal',
+      type: 'event',
+      id: 'e-1',
+      url: 'https://cal.example.test/e/1',
+      shared: {
+        type: 'event',
+        title: `Planning ${XSS}`,
+        description: 'Bring the numbers.',
+        start: '2026-03-09T16:00:00Z',
+        end: '2026-03-09T17:00:00Z',
+        timeZone: 'America/Vancouver',
+        status: 'tentative',
+        transparency: 'busy',
+        location: 'Room 4',
+        meetingUrl: 'https://meet.example.test/abc',
+        organizer: { name: 'Ada', email: 'ada@example.test' },
+        attendees: [
+          { name: 'Grace', response: 'accepted' },
+          { email: 'linus@example.test', response: 'needs-action', role: 'optional' },
+          { person: { connector: 'cal', type: 'contact', id: 'room-4' }, response: 'declined', role: 'resource' },
+        ],
+        recurrence: { rule: 'FREQ=WEEKLY;BYDAY=MO' },
+      },
+    })
+    await render(<template><BiscuitRecord @record={{record}} /></template>)
+    const view = new RecordHarness(ember())
+
+    await view.kind.should.equal('event')
+    await view.title.should.equal(`Planning ${XSS}`)
+    await view.start.should.equal('2026-03-09T16:00:00Z')
+    await view.end.should.equal('2026-03-09T17:00:00Z')
+    await view.eventStatus.should.equal('Tentative')
+    await view.transparency.should.equal('Busy')
+    await view.isAllDay.should.be.false()
+    await view.repeats.should.be.true()
+    await view.location.should.equal('Room 4')
+    await view.meetingHref.should.equal('https://meet.example.test/abc')
+    await view.organizer.should.equal('Organizer: Ada')
+    await view.attendees.should.eql([
+      'Grace (Accepted)',
+      'linus@example.test (No answer, optional)',
+      'room-4 (Declined, resource)',
+    ])
+    await view.body.should.equal('Bring the numbers.')
+    await view.imageCount.should.equal(0)
+    assert.strictEqual((window as unknown as { __biscuitXss?: boolean }).__biscuitXss, undefined)
+    assert.deepEqual(await axeViolations(), [])
+  })
+
+  test('an all-day event with no title, and a call address that is not safe', async function (assert) {
+    const event: CalendarEvent = {
+      type: 'event',
+      start: '2026-03-09',
+      end: '2026-03-11',
+      allDay: true,
+      status: 'cancelled',
+      transparency: 'free',
+      meetingUrl: 'javascript:alert(1)',
+    }
+    await render(<template><BiscuitEvent @event={{event}} /></template>)
+    const view = new RecordHarness(ember())
+
+    await view.title.should.equal('Event')
+    await view.isAllDay.should.be.true()
+    await view.start.should.equal('2026-03-09')
+    await view.end.should.equal('2026-03-11')
+    await view.eventStatus.should.equal('Cancelled')
+    await view.transparency.should.equal('Free')
+    await view.repeats.should.be.false()
+    await view.hasLink.should.be.false()
+    await view.attendees.should.eql([])
     assert.deepEqual(await axeViolations(), [])
   })
 

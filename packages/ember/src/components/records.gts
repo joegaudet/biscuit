@@ -6,6 +6,10 @@
 import Component from '@glimmer/component'
 import type { TOC } from '@ember/component/template-only'
 import type {
+  AttendeeResponse,
+  CalendarEvent,
+  EventAttendee,
+  EventParty,
   Message,
   MirrorRecord,
   Person,
@@ -15,7 +19,7 @@ import type {
   WorkItem,
 } from '@biscuit-ts/core'
 import { safeUrl } from '../format.ts'
-import { formatTime } from './focus.ts'
+import { formatEventTime, formatTime } from './focus.ts'
 
 const WORK_STATES: Readonly<Record<WorkItem['state'], string>> = {
   open: 'Open',
@@ -30,6 +34,35 @@ function workState(item: WorkItem): string {
     ? `${shared} (${item.stateLabel})`
     : shared
 }
+
+const EVENT_STATUSES: Readonly<Record<CalendarEvent['status'], string>> = {
+  confirmed: 'Confirmed',
+  tentative: 'Tentative',
+  cancelled: 'Cancelled',
+}
+
+const RESPONSES: Readonly<Record<AttendeeResponse, string>> = {
+  'needs-action': 'No answer',
+  accepted: 'Accepted',
+  declined: 'Declined',
+  tentative: 'Maybe',
+}
+
+const eventStatus = (event: CalendarEvent): string => EVENT_STATUSES[event.status] ?? event.status
+
+function partyName(party: EventParty): string {
+  return party.name ?? party.email ?? party.person?.id ?? 'Unknown'
+}
+
+/** `Accepted`, or `No answer, optional` for a role that is not `required`. */
+function attendeeNote(attendee: EventAttendee): string {
+  const response = RESPONSES[attendee.response] ?? attendee.response
+  return attendee.role === undefined || attendee.role === 'required'
+    ? response
+    : `${response}, ${attendee.role}`
+}
+
+const isFree = (event: CalendarEvent): boolean => event.transparency === 'free'
 
 function refText(ref: RecordRef | undefined): string {
   return ref ? ref.id : ''
@@ -171,6 +204,54 @@ export const BiscuitRepo: TOC<{
   </div>
 </template>
 
+export const BiscuitEvent: TOC<{
+  Element: HTMLElement
+  Args: { event: CalendarEvent; url?: string }
+}> = <template>
+  <div
+    class="biscuit biscuit-record biscuit-event"
+    data-biscuit-record="event"
+    data-biscuit-status={{@event.status}}
+    ...attributes
+  >
+    <BiscuitExternalLink @url={{@url}} class="biscuit-record__title" data-biscuit-title>
+      {{#if @event.title}}{{@event.title}}{{else}}Event{{/if}}
+    </BiscuitExternalLink>
+    <p class="biscuit-record__meta">
+      <time datetime={{@event.start}} data-biscuit-start>{{formatEventTime @event.start @event.timeZone}}</time>
+      to
+      <time datetime={{@event.end}} data-biscuit-end>{{formatEventTime @event.end @event.timeZone}}</time>
+      {{#if @event.allDay}}
+        <span class="biscuit-kind" data-biscuit-all-day>All day</span>
+      {{/if}}
+      <span class="biscuit-status" data-biscuit-event-status>{{eventStatus @event}}</span>
+      <span class="biscuit-kind" data-biscuit-transparency>{{if (isFree @event) "Free" "Busy"}}</span>
+      {{#if @event.recurrence}}
+        <span class="biscuit-kind" data-biscuit-repeats>Repeats</span>
+      {{/if}}
+    </p>
+    {{#if @event.location}}
+      <p class="biscuit-record__meta" data-biscuit-location>{{@event.location}}</p>
+    {{/if}}
+    {{#if (safeUrl @event.meetingUrl)}}
+      <BiscuitExternalLink @url={{@event.meetingUrl}} data-biscuit-meeting>Join the meeting</BiscuitExternalLink>
+    {{/if}}
+    {{#if @event.organizer}}
+      <p class="biscuit-record__meta" data-biscuit-organizer>Organizer: {{partyName @event.organizer}}</p>
+    {{/if}}
+    {{#if @event.attendees.length}}
+      <ul class="biscuit-event__attendees" aria-label="Attendees">
+        {{#each @event.attendees as |attendee|}}
+          <li class="biscuit-kind" data-biscuit-attendee>{{partyName attendee}} ({{attendeeNote attendee}})</li>
+        {{/each}}
+      </ul>
+    {{/if}}
+    {{#if @event.description}}
+      <p class="biscuit-value biscuit-event__body" data-biscuit-body>{{@event.description}}</p>
+    {{/if}}
+  </div>
+</template>
+
 export interface BiscuitRecordSignature {
   Element: HTMLElement
   Args: {
@@ -209,6 +290,9 @@ export class BiscuitRecord extends Component<BiscuitRecordSignature> {
   get repo(): Repo | undefined {
     return this.shared('repo')
   }
+  get event(): CalendarEvent | undefined {
+    return this.shared('event')
+  }
 
   get title(): string {
     const { record } = this.args
@@ -226,6 +310,8 @@ export class BiscuitRecord extends Component<BiscuitRecordSignature> {
       <BiscuitWorkItem @item={{this.workItem}} @url={{@record.url}} ...attributes />
     {{else if this.repo}}
       <BiscuitRepo @repo={{this.repo}} @url={{@record.url}} ...attributes />
+    {{else if this.event}}
+      <BiscuitEvent @event={{this.event}} @url={{@record.url}} ...attributes />
     {{else}}
       <div class="biscuit biscuit-record" data-biscuit-record="other" ...attributes>
         {{#if (has-block "other")}}
