@@ -400,12 +400,14 @@ export async function run(argv, io = {}) {
     install(pm, specs, cwd)
   }
   for (const note of manifest.notes ?? []) {
-    if (note.unless === undefined || !declared[note.unless]) log(`\n${note.text}\n`)
+    if (note.unless !== undefined && declared[note.unless]) continue
+    if (note.items !== undefined && !note.items.some(name => wanted.has(name))) continue
+    log(`\n${note.text}\n`)
   }
   if (!declared.typescript && files.some(f => TYPESCRIPT.test(f.file))) {
     log(
-      '\nThe copies are TypeScript. Your app needs TypeScript, and ' +
-        '@babel/plugin-transform-typescript in its Babel config, to build them.\n',
+      '\nThe copies are TypeScript. Your app needs TypeScript to build them. An Ember app also ' +
+        'needs @babel/plugin-transform-typescript in its Babel config.\n',
     )
   }
   return 0

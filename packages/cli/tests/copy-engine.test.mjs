@@ -374,6 +374,72 @@ test('list, --version, help and the errors', async () => {
   )
 })
 
+test('a note with items shows only when add copies one of those items', async () => {
+  const config = {
+    ...CONFIG,
+    notes: [
+      { items: ['button'], text: 'Register the button.' },
+      { items: ['card'], unless: '@kit/ember', text: 'Register the card.' },
+    ],
+  }
+  const { outDir } = registry(REPO, config)
+  // The icon alone: neither note.
+  const icon = await cli(outDir, app(), ['add', 'icon'])
+  assert.doesNotMatch(icon.output, /Register the/)
+  // The card copies the button too, so both notes show.
+  const card = await cli(outDir, app(), ['add', 'card'])
+  assert.match(card.output, /Register the button\./)
+  assert.match(card.output, /Register the card\./)
+  // `unless` still applies.
+  const withPackage = await cli(outDir, app({ '@kit/ember': '^1.0.0' }), ['add', 'card'])
+  assert.doesNotMatch(withPackage.output, /Register the card\./)
+})
+
+test('a note that names an unknown item stops the build', () => {
+  assert.throws(
+    () => registry(REPO, { ...CONFIG, notes: [{ items: ['buton'], text: 'x' }] }),
+    /note names the item "buton", which the registry does not have/,
+  )
+})
+
+test('an item that imports an untyped package gets the .d.ts file that declares it', async () => {
+  const tree = {
+    ...REPO,
+    'packages/ember/package.json': {
+      ...REPO['packages/ember/package.json'],
+      dependencies: {
+        ...REPO['packages/ember/package.json'].dependencies,
+        'js-quantities': '^1.8.0',
+      },
+    },
+    'packages/ember/src/components/amount.gts':
+      "import Qty from 'js-quantities'\nexport default <template>{{Qty}}</template>\n",
+    'packages/ember/src/types/js-quantities.d.ts':
+      "declare module 'js-quantities' {\n  export default function Qty(value: string): unknown\n}\n",
+    'packages/ember/src/types/css.d.ts': "declare module '*.css'\n",
+  }
+  const { manifest, outDir } = registry(tree)
+  assert.deepEqual(manifest.items.amount.files, [
+    'components/amount.gts',
+    'types/js-quantities.d.ts',
+  ])
+  assert.deepEqual(manifest.items.amount.dependencies, ['js-quantities'])
+  // An item that does not import it does not get it, and a pattern declaration is never copied.
+  assert.ok(!manifest.items.button.files.some(file => file.endsWith('.d.ts')))
+  assert.ok(existsSync(join(outDir, 'files/types/js-quantities.d.ts')))
+  assert.ok(!existsSync(join(outDir, 'files/types/css.d.ts')))
+  const cwd = app()
+  await cli(outDir, cwd, ['add', 'amount'])
+  assert.ok(existsSync(join(cwd, 'app/kit/types/js-quantities.d.ts')))
+})
+
+test('the TypeScript note names the Babel plugin only as a step for Ember', async () => {
+  const { outDir } = registry()
+  const { output } = await cli(outDir, app(), ['add', 'icon'])
+  assert.match(output, /The copies are TypeScript\. Your app needs TypeScript to build them\./)
+  assert.match(output, /An Ember app also needs @babel\/plugin-transform-typescript/)
+})
+
 test('add --all copies every item', async () => {
   const { outDir } = registry()
   const cwd = app()

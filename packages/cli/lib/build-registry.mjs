@@ -32,6 +32,7 @@
 //     "ignore": [],                       // packages that a copy imports but does not install
 //     "notes": [{ "unless": "@ember-joinery/ember", "text": "…" }]   // after add, when the
 //                                         // app does not have that package
+//                                         // ("items": [...]: only when add copies one of them)
 //   }
 //
 // manifest.json:
@@ -236,7 +237,17 @@ export function buildRegistry({ configFile, config, root, outDir, version }) {
     // A file with a test name can still be a module that a source file imports (a generated
     // `push-subscription-test.ts`), so imports resolve against it. It is never an item from a
     // glob, and it is copied only when an item imports it.
-    const all = filesOf(srcDir).filter(file => !file.endsWith('.d.ts'))
+    const found = filesOf(srcDir)
+    const all = found.filter(file => !file.endsWith('.d.ts'))
+    // A .d.ts file that declares an untyped package (`declare module 'js-quantities'`). An item
+    // that imports the package gets the file. A pattern (`declare module '*.css'`) is not copied.
+    const ambient = new Map()
+    for (const file of found.filter(f => f.endsWith('.d.ts'))) {
+      const text = readFileSync(join(srcDir, file), 'utf8')
+      for (const [, name] of text.matchAll(/declare\s+module\s+['"]([^'"*]+)['"]/g)) {
+        if (!ambient.has(name)) ambient.set(name, file)
+      }
+    }
     const include = (source.include ?? []).map(globPattern)
     const exclude = (source.exclude ?? []).map(globPattern)
     const entries = all.filter(
@@ -251,7 +262,8 @@ export function buildRegistry({ configFile, config, root, outDir, version }) {
         throw new Error(`${source.package}/${srcName}/${file} does not exist (item "${name}")`)
       items.push([name, file])
     }
-    return { ...source, pkg, srcName, srcDir, as, dependencies, files: new Set(all), items }
+    const files = new Set([...all, ...ambient.values()])
+    return { ...source, pkg, srcName, srcDir, as, dependencies, files, ambient, items }
   })
 
   const copyPath = (source, file) => (source.as ? posix.join(source.as, file) : file)
@@ -312,6 +324,8 @@ export function buildRegistry({ configFile, config, root, outDir, version }) {
           )
         }
         const name = packageName(spec)
+        const declaration = source.ambient.get(spec) ?? source.ambient.get(name)
+        if (declaration !== undefined) visit(declaration)
         if (spec.startsWith('node:') || isBuiltin(spec) || PROVIDED.has(name) || ignore.has(name))
           continue
         if (source.dependencies[name] !== undefined) {
@@ -330,6 +344,13 @@ export function buildRegistry({ configFile, config, root, outDir, version }) {
       files: own,
       registryDependencies: [...others].sort(),
       dependencies: [...packages].sort(),
+    }
+  }
+
+  for (const note of config.notes ?? []) {
+    for (const name of note.items ?? []) {
+      if (!Object.hasOwn(items, name))
+        throw new Error(`A note names the item "${name}", which the registry does not have`)
     }
   }
 
@@ -366,5 +387,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     configFile: join(pkg, CONFIG_FILE),
     outDir: join(pkg, 'registry'),
   })
-  console.log(`registry: ${Object.keys(manifest.items).length} ${manifest.noun}s`)
+  const count = Object.keys(manifest.items).length
+  console.log(`registry: ${count} ${manifest.noun}${count === 1 ? '' : 's'}`)
 }

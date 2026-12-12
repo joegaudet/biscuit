@@ -17,6 +17,7 @@
   "notes": [
     {
       "unless": "@biscuit-ts/ember",
+      "items": ["approval-card", "approvals", "connect", "sync-status"],
       "text": "A copy of approval-card, approvals, connect or sync-status uses the `biscuit` service. Install @biscuit-ts/ember, or make app/services/biscuit.ts export your copy: export { default } from '../biscuit/ember/services/biscuit.ts'"
     }
   ]
