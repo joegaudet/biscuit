@@ -16,7 +16,8 @@ database of the host app. The host app owns the policy.
 
 Biscuit is a 0.x preview.
 
-- No package is on npm yet. The gem and the Python package are not published.
+- The packages are on npm under `@biscuit-ts`, and the gem `biscuit-ts-rails` is on RubyGems.
+  The Python package `biscuit-django` is not published yet.
 - Nobody has run a connector against a live service. Each test uses a fake `fetch` and
   fixtures built from the schema of the service.
 - Each connector README lists what is not verified, and its limits. Find the section "Not
