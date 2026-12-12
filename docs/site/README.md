@@ -4,15 +4,15 @@ The landing page of Biscuit: https://ember-workbench.dev/biscuit/. It is static 
 There is no build step. It follows the Ember Workbench brand rules
 (https://ember-workbench.dev/BRAND.md).
 
-| File                                      | What it is                                            |
-| ----------------------------------------- | ----------------------------------------------------- |
-| `index.html`, `site.css`                  | The page. Pico and Prism come from a CDN.             |
-| `logo.svg`, `favicon.svg`                 | The gem: two boards and the wafer that joins them.    |
-| `social-card.png`, `apple-touch-icon.png` | Rendered by `_src/render.cjs`. Do not edit them.      |
-| `_src/social-card.html`                   | The source of the share image.                        |
-| `images/screen-*.webp`                    | Screenshots of the guide. Made by `_src/screens.cjs`. |
-| `workbench-footer.css`                    | Written by the footer kit. Do not edit it.            |
-| `llms.txt`, `robots.txt`                  | For agents and crawlers.                              |
+| File                                      | What it is                                                                             |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| `index.html`, `site.css`                  | The page. Pico and Prism come from a CDN.                                              |
+| `logo.svg`, `favicon.svg`                 | The gem: two boards and the wafer that joins them.                                     |
+| `social-card.png`, `apple-touch-icon.png` | Rendered by `_src/render.cjs`. Do not edit them.                                       |
+| `_src/social-card.html`                   | The source of the share image.                                                         |
+| `images/screen-*.webp`                    | Screenshots of the guide in the Brindlemoor livery. Made by `_src/livery/capture.cjs`. |
+| `workbench-footer.css`                    | Written by the footer kit. Do not edit it.                                             |
+| `llms.txt`, `robots.txt`                  | For agents and crawlers.                                                               |
 
 The colour of Biscuit is purple: `#c084fc` (light, for the gradient and the eyebrow) and `#7e22ce`
 (dark, for buttons and links on a light ground).
@@ -33,7 +33,9 @@ python3 -m http.server 8766 --directory docs/site   # http://localhost:8766/
   `workbench-footer.json` at the repo root, then run `node scripts/workbench-footer/footer.mjs`.
   `node --test scripts/*.test.mjs` fails when the footer is not current.
 - After a change of the components or the demo in the guide, run
-  `node docs/site/_src/screens.cjs`. It needs Playwright with Chromium and the `cwebp` command.
+  `LIVERY=A node docs/site/_src/livery/capture.cjs /tmp/livery`, then copy
+  `/tmp/livery/A/screen-*.webp` to `images/`. It needs Playwright with Chromium and the `cwebp`
+  command. `_src/screens.cjs` takes the same screens without a livery.
 - Run `pnpm exec prettier --check docs/site`.
 - Check the page as BRAND.md section 9 says: 1280 and 390 wide, light and dark.
 

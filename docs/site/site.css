@@ -863,113 +863,284 @@ body .site-nav :focus-visible {
   }
 }
 
-/* ── The OAuth flow: three lanes on a wide screen, one column on a phone ── */
-.flow-lanes,
-.flow {
+/* ── The OAuth sequence diagram (sequence.js) ── */
+.seq-wrap {
+  --seq-line: var(--pico-muted-border-color);
+  --seq-ink: var(--pico-color);
+  --seq-on: var(--brand-purple);
+  --seq-bad: #b91c1c;
+  margin-top: var(--space-block);
+}
+@media (prefers-color-scheme: dark) {
+  .seq-wrap {
+    --seq-on: var(--brand-purple-light);
+    --seq-bad: #f87171;
+  }
+}
+.seq-scenarios,
+.seq-controls,
+.seq-panel {
+  display: none;
+}
+.seq-live .seq-scenarios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+.seq-wrap .seq-scenarios button {
+  width: auto;
+  margin: 0;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 999px;
+  background: transparent;
+  /* Pico sets --pico-color to white inside a button. */
+  color: var(--seq-ink);
+  font-size: 0.85rem;
+}
+.seq-wrap .seq-scenarios button[aria-pressed='true'] {
+  border-color: var(--brand-purple);
+  background: var(--brand-purple);
+  color: #fff;
+}
+.seq-lanes,
+.seq {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem 1.25rem;
 }
-.flow-lanes {
-  margin-block: var(--space-block) 0.75rem;
-}
-.flow-lanes span {
-  padding: 0.4rem 0.75rem;
+.seq-lanes span {
+  margin: 0 0.25rem;
+  padding: 0.5rem 0.25rem;
+  border: 1px solid var(--pico-muted-border-color);
   border-radius: 0.5rem;
-  background: var(--status-plan-bg);
-  color: var(--status-plan-ink);
+  background: var(--pico-card-background-color);
   font-size: 0.85rem;
   font-weight: 600;
   text-align: center;
 }
-.flow-lanes span:nth-child(2) {
-  background: var(--status-build-bg);
-  color: var(--status-build-ink);
+.seq-lanes span:nth-child(2) {
+  border-color: var(--brand-purple-light);
 }
-.flow {
-  counter-reset: flow;
+/* Three dashed lifelines, one under the middle of each lane. */
+.seq {
+  row-gap: 0.25rem;
   margin: 0;
-  padding: 0;
+  padding: 1rem 0;
   list-style: none;
+  background-image:
+    repeating-linear-gradient(var(--seq-line) 0 6px, transparent 6px 12px),
+    repeating-linear-gradient(var(--seq-line) 0 6px, transparent 6px 12px),
+    repeating-linear-gradient(var(--seq-line) 0 6px, transparent 6px 12px);
+  background-repeat: no-repeat;
+  background-size: 2px 100%;
+  background-position:
+    calc(100% / 6) 0,
+    50% 0,
+    calc(500% / 6) 0;
 }
-.flow > li {
-  counter-increment: flow;
-  grid-row: var(--row);
+.seq-step {
   position: relative;
   margin: 0;
-  padding: 0.9rem 1rem 0.9rem 3rem;
+  padding: 0.35rem 0 1.1rem;
+  color: var(--seq-ink);
+  list-style: none;
+  text-align: center;
+  transition: opacity 0.2s;
+}
+.from-browser.to-app,
+.from-app.to-browser {
+  grid-column: 1 / 3;
+}
+.from-app.to-service,
+.from-service.to-app {
+  grid-column: 2 / 4;
+}
+.from-browser.to-service,
+.from-service.to-browser {
+  grid-column: 1 / 4;
+}
+.from-browser.to-browser {
+  grid-column: 1;
+}
+.from-app.to-app {
+  grid-column: 2;
+}
+.from-service.to-service {
+  grid-column: 3;
+}
+.seq-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  padding: 0 0.3rem;
+  border-radius: 0.4rem;
+  background: var(--pico-background-color);
+  font-family: var(--pico-font-family-monospace);
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+.seq-n {
+  display: inline-grid;
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pico-muted-border-color);
+  font-family: var(--pico-font-family-sans-serif);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+/* The arrow: a line from one lifeline to the other, and a head at its end. */
+.seq-step:not(.dir-self)::before {
+  content: '';
+  position: absolute;
+  bottom: 0.55rem;
+  height: 2px;
+  background: currentColor;
+}
+.span-2::before {
+  inset-inline: 25%;
+}
+.span-3::before {
+  inset-inline: calc(100% / 6);
+}
+.seq-step:not(.dir-self)::after {
+  content: '';
+  position: absolute;
+  bottom: calc(0.55rem - 5px);
+  border-block: 6px solid transparent;
+}
+.span-2.dir-right::after {
+  right: 25%;
+  border-left: 9px solid currentColor;
+}
+.span-2.dir-left::after {
+  left: 25%;
+  border-right: 9px solid currentColor;
+}
+.span-3.dir-right::after {
+  right: calc(100% / 6);
+  border-left: 9px solid currentColor;
+}
+.span-3.dir-left::after {
+  left: calc(100% / 6);
+  border-right: 9px solid currentColor;
+}
+/* A step inside one lane: a box on its lifeline. */
+.dir-self {
+  padding-bottom: 0.35rem;
+}
+.dir-self .seq-label {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: var(--pico-background-color);
+}
+.seq-error {
+  color: var(--seq-bad);
+}
+.seq-detail {
+  margin: 0.25rem 0.5rem 0;
+  font-size: 0.85rem;
+  text-align: left;
+}
+/* With JavaScript, the panel shows the text of one step. */
+.seq-live .seq-detail {
+  display: none;
+}
+.seq-live .seq-future {
+  opacity: 0.3;
+}
+.seq-live .seq-step[aria-current='step'] {
+  color: var(--seq-on);
+  font-weight: 700;
+}
+.seq-live .seq-step[aria-current='step'].seq-error {
+  color: var(--seq-bad);
+}
+.seq-live .seq-step[aria-current='step'] .seq-n {
+  background: var(--seq-on);
+  color: var(--pico-background-color);
+}
+.seq-live .seq-step[aria-current='step'].seq-error .seq-n {
+  background: var(--seq-bad);
+}
+.seq-live .seq-step[aria-current='step']:not(.dir-self)::before {
+  height: 3px;
+}
+.seq-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  cursor: pointer;
+}
+.seq-hit:hover {
+  background: rgb(126 34 206 / 0.06);
+}
+.seq-live .seq-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+.seq-wrap .seq-controls button {
+  width: auto;
+  margin: 0;
+  padding: 0.4rem 1.1rem;
+}
+.seq-controls span {
+  min-width: 4rem;
+  color: var(--pico-muted-color);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.seq-live .seq-panel {
+  display: block;
+  min-height: 9rem;
+  max-width: var(--measure);
+  margin: 1rem auto 0;
+  padding: 1rem 1.25rem;
   border: 1px solid var(--pico-muted-border-color);
   border-radius: 0.75rem;
   background: var(--pico-card-background-color);
 }
-.flow > li::before {
-  content: counter(flow);
-  position: absolute;
-  top: 0.9rem;
-  left: 0.9rem;
-  display: grid;
-  width: 1.5rem;
-  height: 1.5rem;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--brand-purple);
-  color: #fff;
+.seq-panel h3 {
+  margin-bottom: 0.4rem;
+  font-size: 1.05rem;
+}
+.seq-panel p {
+  margin-bottom: 0.4rem;
+}
+.seq-panel-step {
+  color: var(--pico-muted-color);
   font-size: 0.8rem;
-  font-weight: 700;
 }
-.flow > .lane-browser {
-  grid-column: 1;
-}
-.flow > .lane-app {
-  grid-column: 2;
-  border-color: var(--brand-purple-light);
-}
-.flow > .lane-service {
-  grid-column: 3;
-}
-.flow h3 {
-  margin-bottom: 0.35rem;
-  font-size: 1rem;
-}
-.flow p {
-  margin-bottom: 0.35rem;
-  font-size: 0.9rem;
-}
-.flow-msg {
-  color: var(--pico-muted-color);
-}
-.flow code {
-  overflow-wrap: anywhere;
-}
-.flow-lane {
-  display: none;
-  margin-bottom: 0.25rem;
-  color: var(--pico-muted-color);
-  font-size: 0.75rem;
+.seq-code {
+  color: var(--seq-bad);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
-.flow-exits {
+.seq-more {
   max-width: var(--measure);
   margin-top: var(--space-block);
 }
-.flow-exits h3 {
-  font-size: 1.1rem;
-}
-@media (max-width: 1023px) {
-  .flow-lanes {
-    display: none;
+@media (max-width: 575px) {
+  .seq-lanes span {
+    font-size: 0.75rem;
   }
-  .flow {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .flow > li[class] {
-    grid-row: auto;
-    grid-column: 1;
-  }
-  .flow-lane {
-    display: block;
+  .seq-label {
+    font-size: 0.7rem;
+    /* A label such as "303 ?connection=…" has no space to wrap at. */
+    overflow-wrap: anywhere;
   }
 }
 
