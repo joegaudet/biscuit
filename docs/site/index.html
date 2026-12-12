@@ -114,11 +114,9 @@
           </div>
           <div class="install" tabindex="0" role="group" aria-label="The command that gets Biscuit">
             <span class="prompt" aria-hidden="true">$</span>
-            <code>git clone https://github.com/joegaudet/biscuit</code>
+            <code>npm install @biscuit-ts/core</code>
           </div>
-          <p class="install-note">
-            Biscuit is a 0.x preview. The packages are not on npm yet, so build them from the repo.
-          </p>
+          <p class="install-note">Biscuit is a 0.x preview. The API can change in each release.</p>
         </div>
 
         <figure class="hero-art">
@@ -741,19 +739,12 @@ const done = await biscuit.approvals.approve(pending[0].id, admin)</code></pre>
           development, the store also runs on PGlite with no server.
         </p>
         <div class="notice">
-          <p>
-            <strong>Biscuit is a 0.x preview.</strong> The API can change in each release. Nothing
-            is on npm yet.
-          </p>
+          <p><strong>Biscuit is a 0.x preview.</strong> The API can change in each release.</p>
         </div>
-        <h3>Now: build from the repo</h3>
-        <pre><code class="language-bash">git clone https://github.com/joegaudet/biscuit
-cd biscuit
-pnpm install
-pnpm build</code></pre>
-        <h3>After the first 0.x release</h3>
         <p>Install the packages that your app uses. For example:</p>
         <pre><code class="language-bash">npm install @biscuit-ts/core @biscuit-ts/store @biscuit-ts/tools @biscuit-ts/github</code></pre>
+        <p>For a Rails app, add the gem:</p>
+        <pre><code class="language-bash">bundle add biscuit-ts-rails</code></pre>
         <p>
           Read the <a href="guide/">guide</a> for the setup of the two processes. The source and the
           plan are on <a href="https://github.com/joegaudet/biscuit">GitHub</a>.

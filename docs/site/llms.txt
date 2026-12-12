@@ -6,8 +6,8 @@
 > tools are served as an MCP server. A Postgres mirror keeps a linked, searchable copy of the
 > data. The host app owns the policy for each write and each query.
 
-Biscuit is a 0.x preview. No package is on npm yet: build from the repo
-(`git clone https://github.com/joegaudet/biscuit`, then `pnpm install` and `pnpm build`). The API
+Biscuit is a 0.x preview. The packages are on npm under `@biscuit-ts`
+(`npm install @biscuit-ts/core`), and the Rails gem is `biscuit-ts-rails`. The API
 can change in each release. Node 22.12 or later, ESM only, Postgres (or PGlite for tests).
 
 These rules are important. The caller (`{ tenant, userId?, agent? }`) comes from the host app. No
