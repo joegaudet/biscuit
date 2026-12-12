@@ -1,6 +1,6 @@
 [project]
 name = "biscuit-django"
-version = "0.0.0"
+version = "0.1.0"
 description = "A thin Django client of the Biscuit server: actions, queries, approvals and connections."
 readme = "README.md"
 license = "MIT"
