@@ -7,6 +7,8 @@ export default tseslint.config(
       '**/dist/**',
       '**/declarations/**',
       '**/.generated/**',
+      // The registry of the copy CLI: build output, copies of packages/*/src.
+      'packages/cli/registry/**',
       // Ember build tooling, kept as ember-cli generates it.
       'test-app/config/**',
       'test-app/*.{mjs,cjs}',
@@ -66,6 +68,8 @@ export default tseslint.config(
       'packages/*/addon-main.cjs',
       // The committed bin files: plain JS that imports the built output.
       'packages/*/bin/*.js',
+      // The copy CLI: plain Node ESM, with no build.
+      'packages/cli/**/*.mjs',
     ],
     languageOptions: {
       parserOptions: {
@@ -85,7 +89,7 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
-    files: ['scripts/*.mjs'],
+    files: ['scripts/*.mjs', 'packages/cli/**/*.mjs'],
     languageOptions: {
       globals: { console: 'readonly', fetch: 'readonly', process: 'readonly' },
     },

@@ -271,6 +271,11 @@ main > section,
   white-space: nowrap;
 }
 
+/* The hero's two ways in: build the packages, or copy the source in. */
+.install + .install {
+  margin-top: 0.5rem;
+}
+
 .install .prompt {
   color: #94a3b8;
   user-select: none;
@@ -548,6 +553,35 @@ main > section > h3 {
 
 main > section p {
   max-width: var(--measure);
+}
+
+/* Two code blocks side by side: a command and its result, or a copy and its use. */
+.pair {
+  display: grid;
+  gap: var(--space-gap);
+  align-items: start;
+  margin-bottom: var(--pico-spacing);
+}
+
+.pair > * {
+  min-width: 0;
+}
+
+.pair pre {
+  margin: 0;
+}
+
+@media (min-width: 1100px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.label-above {
+  margin: 0 0 0.5rem;
+  color: var(--pico-muted-color);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 /* Cards */

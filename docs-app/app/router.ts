@@ -30,6 +30,7 @@ export const pages = [
     ['quick-start', 'Quick start'],
     ['concepts', 'Concepts'],
     ['demo', 'Demo'],
+    ['copy', 'Copy the source'],
   ),
   group(
     'The runtime',
