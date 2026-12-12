@@ -116,8 +116,18 @@
             <span class="prompt" aria-hidden="true">$</span>
             <code>git clone https://github.com/joegaudet/biscuit</code>
           </div>
+          <div
+            class="install"
+            tabindex="0"
+            role="group"
+            aria-label="The command that copies a connector into your app"
+          >
+            <span class="prompt" aria-hidden="true">$</span>
+            <code>npx @biscuit-ts/cli add github</code>
+          </div>
           <p class="install-note">
-            Biscuit is a 0.x preview. The packages are not on npm yet, so build them from the repo.
+            Build the packages from the repo, or copy the source of a connector into your app and
+            own it. Biscuit is a 0.x preview. The CLI comes to npm with the next release.
           </p>
         </div>
 
@@ -569,6 +579,41 @@ const biscuit = createBiscuit({
     filterQuery: (_query, caller) =&gt; ({ connections: connectionsOf(caller) }),
   },
 })</code></pre>
+        <h3>Copy a connector into your app</h3>
+        <p>
+          As with shadcn/ui, you can own the code.
+          <code>npx @biscuit-ts/cli add github-base</code> copies the source of the GitHub connector
+          into your app: auth, sync, webhooks, references and rate limits. Change the copy as
+          necessary. Then give it to <code>createBiscuit</code> in place of <code>github</code>. The
+          copy still uses <code>@biscuit-ts/core</code>, and the REST actions still come from
+          <code>@biscuit-ts/github</code>.
+        </p>
+        <div class="pair">
+          <div>
+            <p class="label-above">Copy it in</p>
+            <pre><code class="language-bash">$ npx @biscuit-ts/cli add github-base
+Created app/biscuit/github/base.ts
+Created app/biscuit/github/auth.ts
+Created app/biscuit/github/hosts.ts
+Created app/biscuit/github/graphql.ts
+Created app/biscuit/github/mapping.ts
+Created app/biscuit/github/rate-limit.ts
+Created app/biscuit/github/references.ts
+Created app/biscuit/github/sync.ts
+Created app/biscuit/github/webhooks.ts</code></pre>
+          </div>
+          <div>
+            <p class="label-above">Use your copy</p>
+            <pre><code class="language-typescript">import { githubConnector } from './app/biscuit/github/base.ts'
+import { actions as issues } from '@biscuit-ts/github/actions/issues'
+import { actions as pulls } from '@biscuit-ts/github/actions/pulls'
+
+// 97 REST actions and the two GraphQL actions
+const github = githubConnector({ actions: [...issues, ...pulls] })
+
+// Then, as above: createBiscuit({ connectors: [github, slack], … })</code></pre>
+          </div>
+        </div>
         <h3>Give the tools to an agent SDK</h3>
         <pre><code class="language-typescript">import Anthropic from '@anthropic-ai/sdk'
 import { createTools, toAnthropic } from '@biscuit-ts/tools'
@@ -714,6 +759,14 @@ const done = await biscuit.approvals.approve(pending[0].id, admin)</code></pre>
                 <td><span class="status">In the repo</span></td>
               </tr>
               <tr>
+                <td><code>@biscuit-ts/cli</code></td>
+                <td>
+                  The <code>biscuit</code> CLI: <code>npx @biscuit-ts/cli add</code> copies the
+                  source of a connector or an Ember component into your app, and updates it
+                </td>
+                <td><span class="status">In the repo</span></td>
+              </tr>
+              <tr>
                 <td><code>biscuit-ts-rails</code>, <code>biscuit-django</code></td>
                 <td>
                   Thin clients that call the Biscuit server. They are in <code>ruby/</code> and
@@ -754,6 +807,34 @@ pnpm build</code></pre>
         <h3>After the first 0.x release</h3>
         <p>Install the packages that your app uses. For example:</p>
         <pre><code class="language-bash">npm install @biscuit-ts/core @biscuit-ts/store @biscuit-ts/tools @biscuit-ts/github</code></pre>
+        <h3>Or copy the source in</h3>
+        <p>
+          To change a connector or an Ember component, copy its source into your app with the
+          <code>biscuit</code> CLI of <code>@biscuit-ts/cli</code>. The CLI is the
+          <code>add</code> command of shadcn/ui, with its options. It copies the part and each file
+          that the part imports into <code>app/biscuit/</code>. Then it installs the npm packages
+          that the copy imports, for example <code>@biscuit-ts/core</code>. To update a copy, run
+          <code>add</code> again. It shows the changes, and updates the files that you did not
+          change. It does not overwrite your changes without a question.
+        </p>
+        <div class="pair">
+          <pre><code class="language-bash"># Copy it in
+npx @biscuit-ts/cli add notion
+# Later: see what changed
+npx @biscuit-ts/cli add notion --diff
+# Use the new version
+npx @biscuit-ts/cli add notion --overwrite</code></pre>
+          <pre><code class="language-json">// biscuit.json: the folder and the hashes
+{
+  "path": "app/biscuit",
+  "files": { "notion/index.ts": "6c043325…" }
+}</code></pre>
+        </div>
+        <p>
+          <code>@biscuit-ts/cli</code> comes to npm with the next release. Until then, run the CLI
+          from the repo: <code>node packages/cli/bin/biscuit.mjs add notion --cwd ../my-app</code>.
+          The guide page <a href="guide/#/copy">Copy the source</a> lists the parts and the options.
+        </p>
         <p>
           Read the <a href="guide/">guide</a> for the setup of the two processes. The source and the
           plan are on <a href="https://github.com/joegaudet/biscuit">GitHub</a>.

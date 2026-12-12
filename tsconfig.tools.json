@@ -15,7 +15,8 @@
     "scripts/*.mjs",
     "packages/*/addon-main.cjs",
     "packages/*/bin/*.js",
-    "packages/*/rollup.config.mjs"
+    "packages/*/rollup.config.mjs",
+    "packages/cli/**/*.mjs"
   ],
-  "exclude": ["packages/*/tests/.generated/**"]
+  "exclude": ["packages/*/tests/.generated/**", "packages/cli/registry/**"]
 }

@@ -70,6 +70,7 @@
         <tr><td><code>@biscuit-ts/millwork</code>, <code>@biscuit-ts/dovetail</code></td><td>WarpDrive records and live updates.</td></tr>
         <tr><td><code>@biscuit-ts/codegen</code>, <code>@biscuit-ts/test-support</code></td><td>The tools to write and test a connector.</td></tr>
         <tr><td>Seven connectors</td><td>GitHub, Slack, Linear, Notion, Benchdog, Kiln and Lumberyard.</td></tr>
+        <tr><td><code>@biscuit-ts/cli</code></td><td>Copies the source of a connector or a component into your app. See <a href="#/copy">Copy the source</a>.</td></tr>
       </tbody>
     </table>
   </div>
