@@ -50,6 +50,7 @@ Each package has a README with its public API.
 | [`@biscuit-ts/millwork`](packages/millwork/README.md)         | Records as typed WarpDrive records, with Millwork codecs.                                 |
 | [`@biscuit-ts/dovetail`](packages/dovetail/README.md)         | Live updates of the mirror through Dovetail.                                              |
 | [`@biscuit-ts/marquetry`](packages/marquetry/README.md)       | Marquetry: catalog entries, the approval card and tool components for a chat.             |
+| [`@biscuit-ts/cli`](packages/cli/README.md)                   | The `biscuit` CLI. It copies a connector or a component into your app, as shadcn/ui does. |
 | [`biscuit-ts-rails`](ruby/biscuit-ts-rails/README.md)         | A thin Rails client of the Biscuit server. A Ruby gem.                                    |
 | [`biscuit-django`](python/biscuit-django/README.md)           | A thin Django client of the Biscuit server. A Python package.                             |
 

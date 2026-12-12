@@ -1,0 +1,23 @@
+{
+  "command": "biscuit",
+  "config": "biscuit.json",
+  "path": "app/biscuit",
+  "noun": "part",
+  "sources": [
+    { "package": "packages/github", "items": { "github": "index.ts", "github-base": "base.ts" } },
+    { "package": "packages/slack", "items": { "slack": "index.ts" } },
+    { "package": "packages/linear", "items": { "linear": "index.ts" } },
+    { "package": "packages/notion", "items": { "notion": "index.ts" } },
+    { "package": "packages/benchdog", "items": { "benchdog": "index.ts" } },
+    { "package": "packages/kiln", "items": { "kiln": "index.ts" } },
+    { "package": "packages/lumberyard", "items": { "lumberyard": "index.ts" } },
+    { "package": "packages/ember", "include": ["components/*.gts"] },
+    { "package": "packages/marquetry", "items": { "marquetry": "index.ts" } }
+  ],
+  "notes": [
+    {
+      "unless": "@biscuit-ts/ember",
+      "text": "A copy of approval-card, approvals, connect or sync-status uses the `biscuit` service. Install @biscuit-ts/ember, or make app/services/biscuit.ts export your copy: export { default } from '../biscuit/ember/services/biscuit.ts'"
+    }
+  ]
+}

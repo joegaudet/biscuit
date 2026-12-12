@@ -1,0 +1,49 @@
+{
+  "name": "@biscuit-ts/cli",
+  "version": "0.1.0",
+  "description": "Copy the source of the Biscuit connectors and Ember components into your app, and update it: shadcn's `add`, for Biscuit.",
+  "keywords": [
+    "biscuit",
+    "ember-workbench",
+    "connectors",
+    "agents",
+    "shadcn",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "Joe Gaudet joe@joegaudet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/biscuit.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://ember-workbench.dev/biscuit/guide/#/copy",
+  "bugs": "https://github.com/joegaudet/biscuit/issues",
+  "type": "module",
+  "bin": {
+    "biscuit": "./bin/biscuit.mjs"
+  },
+  "exports": {
+    ".": "./lib/copy.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "registry",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node lib/build-registry.mjs",
+    "prepack": "node lib/build-registry.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

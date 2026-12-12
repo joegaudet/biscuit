@@ -11,3 +11,6 @@ tmp/
 docs/site/guide/
 _site/
 *.bundle
+
+# Built by packages/cli/lib/build-registry.mjs (the build and prepack scripts of @biscuit-ts/cli).
+packages/cli/registry/

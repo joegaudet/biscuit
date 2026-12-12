@@ -325,6 +325,8 @@ importers:
         specifier: workspace:^
         version: link:../test-support
 
+  packages/cli: {}
+
   packages/codegen:
     dependencies:
       '@biscuit-ts/core':
