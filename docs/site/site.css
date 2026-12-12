@@ -1118,6 +1118,8 @@ body .site-nav :focus-visible {
   }
   .seq-label {
     font-size: 0.7rem;
+    /* A label such as "303 ?connection=…" has no space to wrap at. */
+    overflow-wrap: anywhere;
   }
 }
 
